@@ -16,6 +16,7 @@ if (["localhost", "[::1]"].includes(home.hostname) || /^127(?:\.\d+){3}$/.test(h
   // Use the same static files on the same port, exercising the production OCR branch.
   staticHome.hostname = "ss02-browser.test";
   const address = home.hostname === "localhost" ? "127.0.0.1" : home.hostname;
+  chromeArgs.push("--unsafely-treat-insecure-origin-as-secure=" + staticHome.origin);
   chromeArgs.push("--host-resolver-rules=MAP ss02-browser.test " + address, "--no-proxy-server");
 }
 
@@ -30,7 +31,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
-async function openHome(t, url = home, viewport = { width: 1280, height: 860 }) {
+async function openHome(t, url = home, viewport = { width: 1280, height: 860 }, setup) {
   const context = await browser.newContext({ viewport, serviceWorkers: "block" });
   const page = await context.newPage();
   const errors = [];
@@ -40,11 +41,21 @@ async function openHome(t, url = home, viewport = { width: 1280, height: 860 }) 
     assert.deepEqual(errors, [], "Uncaught browser errors");
   });
   page.setDefaultTimeout(15_000);
+  if (setup) await setup(page);
   const response = await page.goto(url.href);
   assert.ok(response?.ok(), `Opening ${url.href} returned ${response?.status()}`);
   assert.equal(new URL(page.url()).pathname, url.pathname);
-  await page.locator("#repair-import").waitFor();
+  await page.locator("main:not([inert]) #repair-import").waitFor();
   return page;
+}
+
+async function saved(page) {
+  await page.waitForFunction(() => document.querySelector("#workspace-status").textContent === "已保存到数据库");
+}
+
+async function originalBytes(button) {
+  const [file] = await Promise.all([button.page().waitForEvent("download"), button.click()]);
+  return buffer(await file.createReadStream());
 }
 
 async function auditCsv(page) {
@@ -120,6 +131,10 @@ test("Automotive sample exposes the original proof, contract match, and pending 
 
 test("Static browser OCR reads two rows; corrected and confirmed import exports an 80 yuan difference", async (t) => {
   const page = await openHome(t, staticHome, { width: 375, height: 812 });
+  const snapshots = [];
+  page.on("request", req => {
+    if (req.method() === "POST" && req.url().endsWith("/snapshot")) snapshots.push(req.postDataJSON().state);
+  });
   const context = page.context();
   const requests = [];
   const assetResponses = [];
@@ -134,14 +149,16 @@ test("Static browser OCR reads two rows; corrected and confirmed import exports 
   page.on("worker", (worker) => workers.push(worker.url()));
   await checkMobile(page);
   await page.locator("#repair-import").click();
+  assert.match(await page.locator(".rimp-hint").innerText(), /选择文件后.*原件.*本项目数据库/);
+  const contractBytes = Buffer.from("配件名称,规格,单位,合同单价,别名\r\n启动电池,BAT-24,块,500,\r\n制动软管,BR-20,条,70,\r\n");
+  const photoBytes = await receiptPng(page);
   await page.locator("#contract-file").setInputFiles({
-    name: "车辆配件合同.csv", mimeType: "text/csv",
-    buffer: Buffer.from("配件名称,规格,单位,合同单价,别名\r\n启动电池,BAT-24,块,500,\r\n制动软管,BR-20,条,70,\r\n"),
+    name: "车辆配件合同.csv", mimeType: "text/csv", buffer: contractBytes,
   });
   const apply = page.locator("#repair-import-apply");
   assert.ok(await apply.isDisabled(), "Both inputs are required");
   await page.locator("#repair-file").setInputFiles({
-    name: "车辆维修凭据.png", mimeType: "image/png", buffer: await receiptPng(page),
+    name: "车辆维修凭据.png", mimeType: "image/png", buffer: photoBytes,
   });
 
   const rows = page.locator("[data-draft-row]");
@@ -178,6 +195,15 @@ test("Static browser OCR reads two rows; corrected and confirmed import exports 
   await field(0, "price").fill("540");
   assert.ok(!await reviewed.isChecked() && await apply.isDisabled(), "Correction invalidates confirmation");
   await reviewed.check();
+  await saved(page);
+  const draftWrites = snapshots.length;
+  await page.reload();
+  await page.locator("#repair-import-dialog[open]").waitFor();
+  assert.equal(snapshots.length, draftWrites, "Opening a saved draft must not write a revision");
+  assert.equal(await field(0, "price").inputValue(), "540");
+  assert.ok(await reviewed.isChecked());
+  await page.locator("#repair-draft img").evaluate(img => img.decode());
+  assert.deepEqual(await originalBytes(page.locator('[data-slot="contract"]').getByText("下载原件")), contractBytes);
   await apply.click();
   await page.locator("#repair-import-dialog").waitFor({ state: "hidden" });
   assert.match(await page.locator("#source").innerText(), /浏览器 OCR.*车辆维修凭据\.png.*车辆配件合同\.csv/);
@@ -191,9 +217,38 @@ test("Static browser OCR reads two rows; corrected and confirmed import exports 
   assert.match(records[0].维修单来源, /车辆维修凭据\.png/);
   assert.match(records[0].匹配合同来源, /车辆配件合同\.csv/);
   await checkMobile(page);
-  assert.deepEqual(requests.filter(({ method, url }) => method !== "GET" || new URL(url).origin !== staticHome.origin), [],
-    "Static OCR may only fetch same-origin assets");
-  t.diagnostic("Real browser OCR recognized quantities 2/1 and prices 540/72; no POST requests");
+  await page.locator("#follow-status").selectOption("待补材料");
+  await page.locator("#follow-note").fill("复核电池含税单价");
+  await page.locator('[data-filter="over"]').click();
+  await page.locator("#repair-import").click();
+  await page.locator('[data-sample="contract"]').click();
+  await page.locator("#repair-import-dialog [data-close]").click();
+  await saved(page);
+  const writes = snapshots.length;
+  const active = snapshots.at(-1);
+  assert.ok(active.originals.contract.id && active.originals.repair.id);
+  assert.doesNotMatch(JSON.stringify(snapshots), /data:image|;base64,|blob:https?:/);
+  await page.reload();
+  await page.locator("main:not([inert])").waitFor();
+  assert.equal(snapshots.length, writes, "Startup must not save the demo or re-save restored data");
+  assert.equal(await page.locator("#follow-status").inputValue(), "待补材料");
+  assert.equal(await page.locator("#follow-note").inputValue(), "复核电池含税单价");
+  assert.equal(await page.locator('[data-filter="over"]').getAttribute("aria-pressed"), "true");
+  await page.locator("#photo-frame").click();
+  await page.locator("#large-photo").evaluate(img => img.decode());
+  assert.ok(await page.locator("#large-mark").isVisible());
+  await page.locator("#close-photo").click();
+  assert.deepEqual(await originalBytes(page.locator("#originals button").first()), photoBytes);
+  assert.deepEqual(await originalBytes(page.locator("#originals button").last()), contractBytes);
+  await page.locator("#repair-import").click();
+  assert.match(await page.locator('[data-slot="contract"] p').innerText(), /合成示例/);
+
+  const unexpected = requests.filter(({ method, url }) => {
+    const { origin, pathname } = new URL(url);
+    if (pathname.startsWith("/api/workspaces/repair/")) return ![staticHome.origin, "https://yl-repair-records.cuic19053.workers.dev"].includes(origin);
+    return origin !== staticHome.origin || method !== "GET";
+  });
+  assert.deepEqual(unexpected, [], "Browser OCR runs locally while workspace saves use the project API");
 });
 
 test("Invalid photos and contracts block application and allow replacement", async (t) => {
@@ -417,4 +472,150 @@ test("Photo sources and evidence boxes follow the actual OCR, corrected and manu
     assert.ok(await page.locator("#large-mark").isHidden());
     await page.locator("#close-photo").click();
   }
+});
+
+test("History restores the selected repair, filter and follow-up as the current document", async t => {
+  const page = await openHome(t);
+  await page.locator('[data-filter="pending"]').click();
+  await page.locator('[data-row="2"]').click();
+  await page.locator("#follow-note").fill("向维修方核对目录外明细");
+  await saved(page);
+  await page.locator("#sample").click();
+  await saved(page);
+  await page.locator("#open-history").click();
+  const option = page.locator("#history-versions option").filter({ hasText: "填写跟进备注" }).first();
+  await option.waitFor({ state: "attached" });
+  await page.locator("#history-versions").selectOption(await option.getAttribute("value"));
+  await page.locator("#history-restore").click();
+  await page.locator("#workspace-history").waitFor({ state: "hidden" });
+  await saved(page);
+  await page.reload();
+  await page.locator("main:not([inert])").waitFor();
+  assert.equal(await page.locator("#detail-title").innerText(), "雨刷连杆");
+  assert.equal(await page.locator('[data-filter="pending"]').getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#follow-note").inputValue(), "向维修方核对目录外明细");
+});
+
+test("An unavailable workspace permits an in-page audit without overwriting the last record", async t => {
+  const writes = [];
+  const page = await openHome(t, home, undefined, async page => {
+    await page.route("**/api/workspaces/**", route => {
+      if (route.request().method() !== "GET") writes.push(route.request().method());
+      return route.fulfill({ status: 503, json: { error: "数据库暂不可用" } });
+    });
+  });
+  assert.match(await page.locator("#workspace-status").innerText(), /仅留在本页.*数据库暂不可用/);
+  await page.locator("#repair-import").click();
+  await page.locator('[data-sample="repair"]').click();
+  await page.locator('[data-sample="contract"]').click();
+  await page.locator("#repair-import-apply").click();
+  await page.locator("#follow-note").fill("离线记录");
+  assert.equal((await auditCsv(page))[0].处置备注, "离线记录");
+  assert.deepEqual(writes, []);
+});
+
+test("Failed original uploads, missing downloads and snapshot failures can be retried", async t => {
+  const page = await openHome(t);
+  const files = "**/api/workspaces/repair/files";
+  await page.route(files, route => route.fulfill({ status: 503, json: { error: "原件库暂不可用" } }));
+  await page.locator("#repair-import").click();
+  await page.locator('[data-sample="contract"]').click();
+  const bytes = Buffer.from("配件名称,规格,单位,数量,维修单价\n大灯,A-1,只,1,200");
+  await page.locator("#repair-file").setInputFiles({ name: "报价.csv", mimeType: "text/csv", buffer: bytes });
+  await page.locator("#import-retry").waitFor();
+  assert.match(await page.locator("#import-storage").innerText(), /报价.csv 原件上传失败/);
+  await page.locator("#repair-import-apply").click();
+  await page.locator("#follow-note").fill("已联系供应商");
+  await page.unroute(files);
+  await page.locator("#retry-originals").click();
+  await saved(page);
+  const download = "**/api/workspaces/repair/files/*";
+  await page.route(download, route => route.fulfill({ status: 503, json: { error: "检索中断" } }));
+  await page.reload();
+  await page.locator("#retry-originals").waitFor();
+  assert.match(await page.locator("#workspace-status").innerText(), /报价.csv 原件读取失败/);
+  assert.equal(await page.locator("#follow-note").inputValue(), "已联系供应商");
+  await page.unroute(download);
+  await page.locator("#retry-originals").click();
+  assert.deepEqual(await originalBytes(page.locator("#originals button").first()), bytes);
+
+  const snapshots = "**/api/workspaces/repair/snapshot";
+  await page.route(snapshots, route => route.fulfill({ status: 503, json: { error: "写入中断" } }));
+  await page.locator("#follow-note").fill("收到补充材料");
+  await page.locator("#retry-save").waitFor();
+  assert.match(await page.locator("#workspace-status").innerText(), /未保存/);
+  await page.unroute(snapshots);
+  await page.locator("#retry-save").click();
+  await saved(page);
+  await page.reload();
+  await page.locator("main:not([inert])").waitFor();
+  assert.equal(await page.locator("#follow-note").inputValue(), "收到补充材料");
+});
+
+test("A late original upload cannot attach an old file after switching documents", async t => {
+  const page = await openHome(t);
+  const started = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const done = Promise.withResolvers();
+  await page.route("**/api/workspaces/repair/files", async route => {
+    const response = await route.fetch();
+    started.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+    done.resolve();
+  });
+  await page.locator("#repair-import").click();
+  await page.locator("#repair-file").setInputFiles({
+    name: "先前报价.csv", mimeType: "text/csv",
+    buffer: Buffer.from("配件名称,规格,单位,数量,维修单价\n大灯,A-1,只,1,200"),
+  });
+  await started.promise;
+  await page.locator("#repair-import-dialog [data-close]").click();
+  await page.locator("#sample").click();
+  await page.locator("#follow-note").fill("当前单据");
+  await saved(page);
+  release.resolve();
+  await done.promise;
+  await page.reload();
+  await page.locator("main:not([inert])").waitFor();
+  assert.equal(await page.locator("#follow-note").inputValue(), "当前单据");
+  assert.equal(await page.locator("#originals button").count(), 0);
+  await page.locator("#repair-import").click();
+  assert.equal(await page.locator('[data-slot="repair"] p').innerText(), "尚未选择");
+});
+
+test("A refresh during local OCR can resume from the saved photo without uploading it again", {
+  skip: !["localhost", "127.0.0.1", "[::1]"].includes(home.hostname),
+  timeout: 30_000,
+}, async t => {
+  const page = await openHome(t);
+  const png = await receiptPng(page);
+  let uploads = 0;
+  page.on("request", req => {
+    if (req.method() === "POST" && req.url().endsWith("/repair/files")) uploads++;
+  });
+  const ocr = "**/api/repair-ocr";
+  const started = Promise.withResolvers();
+  let paused;
+  await page.route(ocr, route => { paused = route; started.resolve(); });
+  await page.locator("#repair-import").click();
+  await page.locator('[data-sample="contract"]').click();
+  await page.locator("#repair-file").setInputFiles({ name: "待识别.png", mimeType: "image/png", buffer: png });
+  await started.promise;
+  await saved(page);
+  await page.reload();
+  await paused.abort().catch(() => {});
+  await page.unroute(ocr);
+  await page.route(ocr, route => route.fulfill({ status: 503, json: { error: "识别暂不可用" } }));
+  const resume = page.getByRole("button", { name: "继续读取原件" });
+  await resume.click();
+  const firstName = page.locator('[data-draft-row] [data-field="name"]').first();
+  await firstName.fill("大灯");
+  await saved(page);
+  await page.reload();
+  await firstName.waitFor();
+  assert.equal(await firstName.inputValue(), "大灯");
+  assert.ok(await page.locator("#repair-import-apply").isDisabled());
+  assert.deepEqual(await originalBytes(page.locator('[data-slot="repair"]').getByText("下载原件")), png);
+  assert.equal(uploads, 1);
 });

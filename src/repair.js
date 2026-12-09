@@ -1,5 +1,6 @@
 import { auditRepair, demoRepairs, demoContract } from "./repair-audit.js";
-import { createRepairImport } from "./repair-import.js";
+import { openWorkspace } from './workspace-store.js';
+import { createRepairImport, asDataUrl } from "./repair-import.js";
 import Papa from "papaparse";
 import { sampleReceipt } from "./repair-sample.js";
 
@@ -73,7 +74,7 @@ function showRow() {
   document.querySelector(".follow-fields").hidden = !record;
   $("follow-status").value = record?.status ?? "待处置";
   $("follow-note").value = record?.note ?? "";
-  $("follow-hint").textContent = record ? "换单或刷新前，可导出本单处置记录。" : "本行符合合同价，无需处置。";
+  $("follow-hint").textContent = record ? "处置状态和备注随核价明细一起导出。" : "本行符合合同价，无需处置。";
   $("contract-heading").textContent = !result.match && result.candidates?.length ? "候选合同条目 · 待核" : "合同价目依据";
   $("repair-row").replaceChildren(
     node("p", row.name, "doc-name"),
@@ -166,6 +167,7 @@ function selectRow(i) {
     showRow();
     updateQueue();
   }
+  save("选择维修明细");
   const mobile = matchMedia("(max-width: 760px)").matches;
   const priceBox = $("quoted-price").getBoundingClientRect();
   if (mobile) $("detail-title").focus({ preventScroll: true });
@@ -211,6 +213,7 @@ $("follow-status").onchange = (event) => {
   const record = followUps[selected];
   if (!record) return;
   record.status = event.target.value;
+  save("更新处置状态");
   updateListRecord(itemButton(selected), record);
   updateQueue();
 };
@@ -218,6 +221,7 @@ $("follow-note").oninput = (event) => {
   const record = followUps[selected];
   if (!record) return;
   record.note = event.target.value;
+  save("填写跟进备注");
   updateListRecord(itemButton(selected), record);
 };
 $("next-open").onclick = () => {
@@ -227,22 +231,31 @@ $("next-open").onclick = () => {
 $("clear-filter").onclick = () => {
   filter = "all";
   drawList();
+  save("清除明细筛选");
   itemButton(selected)?.focus();
 };
 $("back-to-items").onclick = () => {
   itemButton(selected)?.focus({ preventScroll: true });
   itemButton(selected)?.scrollIntoView({ block: "center" });
 };
-function load({ repairRows, contractRows, sourceLabel, photoUrl: photo }) {
+let documentLabel, activeOriginals = {}, photoKind;
+function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, originals = {}, view = {} }) {
   const checked = auditRepair(repairRows, contractRows);
   repairs = repairRows;
   catalog = contractRows;
   audits = checked;
   // The import order is stable within a document, including duplicate part names.
   followUps = checked.map(result => result.status === "ok" ? null : { status: "待处置", note: "" });
+  activeOriginals = originals;
+  documentLabel = sourceLabel;
+  photoKind = view.photoKind ?? (photo === sampleImage ? "sample" : photo ? "original" : null);
   photoUrl = photo || null;
   selected = audits.findIndex((item) => item.status === "over");
-  filter = "all";
+  if (Number.isInteger(view.selected) && view.selected >= -1 && view.selected < repairs.length)
+    selected = view.selected;
+  filter = ["over", "pending"].includes(view.filter) ? view.filter : "all";
+  followUps = followUps.map((record, index) => record && (view.followUps?.[index] || record));
+  drawOriginals();
   $("source").textContent = sourceLabel + " · " + repairs.length + " 行";
   const totalCents = audits.reduce(
     (sum, item) =>
@@ -285,6 +298,7 @@ for (const b of document.querySelectorAll("[data-filter]"))
   b.onclick = () => {
     filter = b.dataset.filter;
     drawList();
+    save("筛选维修明细");
   };
 const sampleImage = sampleReceipt(demoRepairs);
 function demo() {
@@ -353,6 +367,199 @@ $("export-audit").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
-$("sample").onclick = demo;
-createRepairImport({ onApply: load });
-demo();
+const importer = createRepairImport({ onApply: load, onChange: save, registerOriginal, downloadOriginal });
+let store, ready = false, status = "正在读取工作区…", loadFailure = "", saveFailure = "";
+let lastSave = Promise.resolve(), saveNumber = 0;
+const originalSet = () => new Set([...Object.values(activeOriginals), ...importer.originals()].filter(Boolean));
+
+function displayStatus(message) {
+  if (message) {
+    status = message;
+    if (message === "已保存到数据库") saveFailure = "";
+    if (!ready) $("startup-status").textContent = message;
+  }
+  $("retry-save").hidden = $("import-retry-save").hidden = !saveFailure;
+  const originals = [...originalSet()];
+  const failed = originals.filter(item => item.issue);
+  const pending = originals.some(item => !item.ref);
+  const warnings = failed.map(item => item.issue);
+  if (pending && !loadFailure) warnings.push("原件保存完成后将同步当前进度。");
+  const summary = [loadFailure, ...warnings, saveFailure, status].filter(Boolean).join(" ");
+  $("workspace-status").textContent = summary;
+  $("import-storage").textContent = summary;
+  $("retry-originals").hidden = $("import-retry").hidden = !failed.length || !ready;
+}
+
+function downloadOriginal(file) {
+  const url = URL.createObjectURL(file);
+  Object.assign(document.createElement("a"), { href: url, download: file.name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+function drawOriginals() {
+  const links = [];
+  for (const [side, original] of Object.entries(activeOriginals)) {
+    if (!original) continue;
+    const name = original.file?.name || original.ref?.name;
+    const b = node("button", "下载" + (side === "repair" ? "维修单" : "合同") + "原件 · " + name);
+    b.disabled = !original.file;
+    b.onclick = () => downloadOriginal(original.file);
+    links.push(b);
+  }
+  $("originals").replaceChildren(...links);
+}
+
+function save(label) {
+  displayStatus();
+  if (!ready || [...originalSet()].some(item => !item.ref)) return;
+  const state = structuredClone({
+    version: 1, repairRows: repairs, contractRows: catalog, sourceLabel: documentLabel,
+    originals: { repair: activeOriginals.repair?.ref, contract: activeOriginals.contract?.ref },
+    photoKind, followUps, filter, selected, draft: importer.snapshot(),
+  });
+  const id = ++saveNumber;
+  const sheet = activeOriginals.repair?.file?.name || activeOriginals.repair?.ref?.name;
+  lastSave = store.save(state, sheet ? label + " · " + sheet : label).then(() => {
+    if (id === saveNumber) saveFailure = "";
+  }, () => {
+    if (id === saveNumber) saveFailure = "本次进度未保存，可继续操作或重试保存。";
+  }).then(() => displayStatus());
+}
+
+async function upload(original) {
+  original.issue = "";
+  try {
+    original.ref = await store.putFile(original.file);
+  } catch {
+    original.issue = original.file.name + " 原件上传失败，当前进度只在本页保留。";
+  }
+  if (originalSet().has(original)) save("保存原件与当前进度");
+}
+
+function registerOriginal(file) {
+  const original = { file };
+  if (ready) void upload(original);
+  return original;
+}
+
+async function fetchOriginal(original) {
+  try {
+    original.file = await store.getFile(original.ref);
+    if (original.isPhoto) original.preview = await asDataUrl(original.file);
+    original.issue = "";
+  } catch {
+    original.issue = original.ref.name + " 原件读取失败。";
+  }
+}
+
+async function retryOriginals() {
+  await Promise.all([...originalSet()].filter(item => item.issue).map(item =>
+    item.ref ? fetchOriginal(item) : upload(item)));
+  if (photoKind === "original" && activeOriginals.repair?.preview) photoUrl = activeOriginals.repair.preview;
+  drawOriginals();
+  showRow();
+  importer.updateOriginals();
+  displayStatus();
+}
+
+async function restore(state, isCurrent = () => true) {
+  if (state?.version !== 1 || !Array.isArray(state.repairRows) || !Array.isArray(state.contractRows))
+    throw new Error("无法打开此版本的核价记录。");
+  const cache = new Map();
+  function collect(ref, isPhoto) {
+    if (!ref) return;
+    const original = cache.get(ref.id) || { ref };
+    original.isPhoto ||= isPhoto;
+    cache.set(ref.id, original);
+  }
+  collect(state.originals?.repair, state.photoKind === "original");
+  collect(state.originals?.contract);
+  collect(state.draft?.repair?.ref, state.draft?.repair?.isPhoto);
+  collect(state.draft?.contract?.ref);
+  await Promise.all([...cache.values()].map(fetchOriginal));
+  if (!isCurrent()) return false;
+  const lookup = ref => cache.get(ref?.id);
+  const originals = { repair: lookup(state.originals?.repair), contract: lookup(state.originals?.contract) };
+  load({ ...state, originals, view: state,
+    photoUrl: state.photoKind === "sample" ? sampleImage : originals.repair?.preview });
+  importer.restore(state.draft, lookup);
+  displayStatus();
+  return true;
+}
+
+$("sample").onclick = () => {
+  importer.restore();
+  demo();
+  save("重载模拟单");
+};
+$("retry-originals").onclick = $("import-retry").onclick = retryOriginals;
+$("retry-save").onclick = $("import-retry-save").onclick = () => save("重试保存当前进度");
+
+const historyDialog = $("workspace-history");
+const versions = $("history-versions");
+const restoreButton = $("history-restore");
+let historyRequest = 0;
+$("open-history").onclick = async () => {
+  const request = ++historyRequest;
+  versions.disabled = false;
+  versions.replaceChildren();
+  restoreButton.disabled = true;
+  $("history-message").textContent = "正在读取历史版本…";
+  historyDialog.showModal();
+  try {
+    await lastSave;
+    const entries = await store.history();
+    if (!historyDialog.open || request !== historyRequest) return;
+    for (const { revision, at, label } of entries) {
+      const option = node("option", [new Date(at).toLocaleString("zh-CN"), label || "核价进度", "版本 " + revision].join(" · "));
+      option.value = revision;
+      versions.append(option);
+    }
+    restoreButton.disabled = !entries.length;
+    $("history-message").textContent = entries.length ? "恢复后可接续办理，现有已保存版本仍可打开。" : "暂无保存版本。";
+  } catch {
+    if (historyDialog.open && request === historyRequest) $("history-message").textContent = "历史版本读取失败，请重新打开。";
+  }
+};
+restoreButton.onclick = async () => {
+  const request = ++historyRequest;
+  const current = () => request === historyRequest && historyDialog.open;
+  const revision = Number(versions.value);
+  restoreButton.disabled = true;
+  versions.disabled = true;
+  $("history-message").textContent = "正在读取单据和原件…";
+  try {
+    const state = await store.readRevision(revision);
+    if (!current() || !await restore(state, current)) return;
+    historyDialog.close();
+    save("恢复历史版本 " + revision);
+  } catch {
+    if (current()) {
+      $("history-message").textContent = "此版本读取失败，可重试。";
+      restoreButton.disabled = false;
+    }
+  } finally {
+    if (request === historyRequest) versions.disabled = false;
+  }
+};
+$("history-close").onclick = () => historyDialog.close();
+
+async function initialize() {
+  try {
+    store = openWorkspace("repair", displayStatus);
+    const state = await store.load();
+    if (state === null) demo();
+    else await restore(state);
+    ready = true;
+  } catch {
+    importer.restore();
+    demo();
+    loadFailure = "工作区未能载入，当前操作仅留在本页，可导出核价明细。";
+  } finally {
+    $("open-history").disabled = !ready;
+    displayStatus();
+    document.querySelector("main").inert = false;
+    $("startup-status").hidden = true;
+  }
+}
+void initialize();

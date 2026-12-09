@@ -32,7 +32,8 @@
         ><span>社会服务 · 车辆管理</span>
       </div>
     </header>
-    <main>
+    <p id="startup-status" role="status">正在读取维修核价工作区…</p>
+    <main inert>
       <div class="mast">
         <div>
           <small>SS02 · 采购复核</small>
@@ -60,6 +61,12 @@
 </svg></i>导入维修单与合同
           </button>
         </div>
+      </div>
+      <div class="workspace-tools">
+        <span id="workspace-status" role="status">正在读取工作区…</span>
+        <button type="button" id="retry-save" hidden>重试保存</button>
+        <button type="button" id="retry-originals" hidden>重试原件</button>
+        <button type="button" id="open-history">历史版本</button>
       </div>
       <div class="summary" aria-label="维修单核价摘要">
         <div><small>已匹配超价差额</small><b id="excess"></b></div>
@@ -122,7 +129,7 @@
                   <textarea id="follow-note" rows="2" placeholder="填写待补凭据或核实结论"></textarea>
                 </div>
               </div>
-              <p id="follow-hint">换单或刷新前，可导出本单处置记录。</p>
+              <p id="follow-hint">处置状态和备注随核价明细一起导出。</p>
             </section>
             <div class="documents" id="evidence" tabindex="-1" aria-label="维修单与合同原始依据">
               <section>
@@ -209,10 +216,20 @@
           </div>
         </section>
       </div>
+      <div id="originals" class="workspace-tools" aria-label="当前单据原件"></div>
       <p class="foot">
         按同一车型组、币种与计价口径核对；未确定规格、目录外及重复疑点由采购复核。
       </p>
     </main>
+    <dialog id="workspace-history" aria-labelledby="history-heading">
+      <header><h2 id="history-heading">维修核价历史</h2><button id="history-close">关闭</button></header>
+      <div class="history-body">
+        <label for="history-versions">保存版本</label>
+        <select id="history-versions"></select>
+        <button id="history-restore" disabled>恢复为当前单</button>
+        <p id="history-message" role="status"></p>
+      </div>
+    </dialog>
     <dialog id="catalog" aria-labelledby="catalog-title">
       <header>
         <h2 id="catalog-title">合同配件价目</h2>

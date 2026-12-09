@@ -41,7 +41,7 @@ async function readTable(file) {
   return parsed.data;
 }
 
-function asDataUrl(blob) {
+export function asDataUrl(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result);
@@ -266,7 +266,7 @@ function normalizedDraft(row, index) {
   return item;
 }
 
-export function createRepairImport({ onApply }) {
+export function createRepairImport({ onApply, onChange, registerOriginal, downloadOriginal }) {
   const mode = photoMode(window.location);
   const ocrSource = mode === "local" ? "本机 Vision OCR" : "浏览器 OCR";
   const trigger = document.getElementById("repair-import");
@@ -278,6 +278,9 @@ export function createRepairImport({ onApply }) {
       <button type="button" data-close>关闭</button></header>
     <div class="rimp-body">
       <p class="rimp-hint"></p>
+      <p id="import-storage" role="status"></p>
+      <button type="button" id="import-retry-save" hidden>重试保存</button>
+      <button type="button" id="import-retry" hidden>重试原件</button>
       <div class="rimp-slots"></div>
       <section id="repair-draft" hidden aria-labelledby="repair-draft-title">
         <h3 id="repair-draft-title">照片明细草稿</h3>
@@ -301,17 +304,17 @@ export function createRepairImport({ onApply }) {
   const apply = find("#repair-import-apply"), summary = find("[data-summary]");
   const progressArea = find(".rimp-progress"), progress = find("progress"), progressText = find("[data-progress]");
   const guidance = {
-    local: "照片转为 PNG 后仅发送到本机 Vision OCR 接口。",
+    local: "照片由本机 Vision OCR 识别。",
     browser: "照片在浏览器内识别。首次识别需加载识别引擎和语言数据。",
     manual: "当前为离线文件模式，请对照照片手工录入维修明细。",
   };
-  find(".rimp-hint").textContent = "表格在浏览器内读取。" + guidance[mode];
+  find(".rimp-hint").textContent = "选择文件后，维修单和合同原件会上传至本项目数据库。OCR 校订草稿和逐行处置进度也会随操作保存。表格在浏览器内读取。" + guidance[mode];
   const slots = { repair: null, contract: null };
   const views = {};
   let applying = false;
 
   function slotOrigin(slot) {
-    if (!slot.photoUrl || !slot.rows) return slot.origin;
+    if (!slot.isPhoto || !slot.rows) return slot.origin;
     if (!slot.rows.length) return "本地照片";
     const totals = { original: 0, edited: 0, manual: 0 };
     for (const row of slot.rows) totals[photoProvenance(row).kind]++;
@@ -319,7 +322,7 @@ export function createRepairImport({ onApply }) {
     const counts = [
       ["识别原值", totals.original], ["人工校订", totals.edited], ["手工录入", totals.manual],
     ].filter(([, count]) => count > 0);
-    return "本地照片 · " + ocrSource + " · " + counts.map(([label, count]) => label + " " + count + " 行").join("、");
+    return "本地照片 · " + (slot.engine || ocrSource) + " · " + counts.map(([label, count]) => label + " " + count + " 行").join("、");
   }
 
   function sourceLabel() {
@@ -335,12 +338,14 @@ export function createRepairImport({ onApply }) {
       const slot = slots[key];
       view.note.textContent = slot ? [slotOrigin(slot), slot.name, slot.message].filter(Boolean).join(" · ") : "尚未选择";
       view.note.classList.toggle("rimp-error", Boolean(slot?.error));
-      if (!slot?.rows?.length) ready = false;
+      view.download.hidden = !slot?.original?.file;
+      view.resume.hidden = !(slot?.original?.file && !slot.rows && !slot.controller && !slot.error);
+      if (!slot?.rows?.length || (slot.isPhoto && !slot.photoUrl)) ready = false;
     }
     const repair = slots.repair;
-    const needsReview = Boolean(repair?.photoUrl && repair.rows);
+    const needsReview = Boolean(repair?.isPhoto && repair.rows);
     const bad = needsReview ? repair.rows.findIndex((row, index) => !normalizedDraft(row, index)) : -1;
-    reviewed.disabled = !needsReview || !repair.rows.length || bad >= 0;
+    reviewed.disabled = !repair?.photoUrl || !needsReview || !repair.rows.length || bad >= 0;
     let message = "请选择维修单和合同价目表，也可分别使用示例。";
     if (needsReview && !repair.rows.length) message = "请添加维修明细。";
     else if (bad >= 0) message = "请检查草稿第 " + (bad + 1) + " 行：填写名称、非负数量和精确到分的单价。";
@@ -362,16 +367,18 @@ export function createRepairImport({ onApply }) {
     const slot = slots.repair;
     editor.replaceChildren();
     highlight(null);
-    draft.hidden = !slot?.photoUrl;
+    draft.hidden = !slot?.isPhoto || slot.error || (!slot.photoUrl && !slot.rows);
     if (draft.hidden) {
       photo.removeAttribute("src");
       progress.removeAttribute("value");
       progressArea.hidden = true;
       return;
     }
-    if (photo.getAttribute("src") !== slot.photoUrl) photo.src = slot.photoUrl;
+    photo.closest("figure").hidden = !slot.photoUrl;
+    if (!slot.photoUrl) photo.removeAttribute("src");
+    else if (photo.getAttribute("src") !== slot.photoUrl) photo.src = slot.photoUrl;
     const editable = Boolean(slot.rows);
-    progressArea.hidden = editable || mode === "manual";
+    progressArea.hidden = editable || !slot.controller || mode === "manual";
     find("[data-add-row]").disabled = !editable;
     for (const [index, row] of (slot.rows || []).entries()) {
       const group = el("fieldset");
@@ -391,6 +398,7 @@ export function createRepairImport({ onApply }) {
           showPosition();
           reviewed.checked = false;
           refresh();
+          onChange("校订照片明细");
         });
         field.append(input);
         group.append(field);
@@ -401,6 +409,7 @@ export function createRepairImport({ onApply }) {
         reviewed.checked = false;
         renderEditor(Math.min(index, slot.rows.length - 1));
         refresh();
+        onChange("删除草稿行");
       });
       remove.dataset.deleteRow = "";
       remove.setAttribute("aria-label", "删除第 " + (index + 1) + " 行");
@@ -426,9 +435,10 @@ export function createRepairImport({ onApply }) {
     slot.rows = [emptyRow(slot.name)];
     slot.origin = "本地照片 · 手工录入";
     slot.message = reason + "请对照照片填写明细。";
-    slot.controller.abort();
+    slot.controller?.abort();
     renderEditor();
     refresh();
+    onChange("手工录入草稿");
   }
 
   async function loadPhoto(file, slot) {
@@ -438,6 +448,7 @@ export function createRepairImport({ onApply }) {
     slot.photoUrl = await asDataUrl(blob);
     signal.throwIfAborted();
     if (mode === "manual") return manualDraft(slot, "离线文件模式。");
+    slot.engine = ocrSource;
     slot.origin = "本地照片 · " + ocrSource;
     slot.message = "正在识别照片…";
     progress.removeAttribute("value");
@@ -467,11 +478,12 @@ export function createRepairImport({ onApply }) {
     }
   }
 
-  async function loadFile(key, file) {
+  async function loadFile(key, file, original = registerOriginal(file)) {
     const isPhoto = key === "repair" && /\.(png|jpe?g)$/i.test(file.name);
-    const slot = { origin: isPhoto ? "本地照片" : "本地表格", name: file.name,
+    const slot = { original, isPhoto, origin: isPhoto ? "本地照片" : "本地表格", name: file.name,
       message: "正在读取…", controller: new AbortController() };
     replace(key, slot);
+    onChange("选择" + files[key].title);
     try {
       if (isPhoto) await loadPhoto(file, slot);
       else {
@@ -486,7 +498,10 @@ export function createRepairImport({ onApply }) {
       slot.error = true;
       slot.message = error.message || "文件读取失败，请重新选择。";
     }
-    if (slots[key] === slot) refresh();
+    if (slots[key] === slot) {
+      refresh();
+      onChange(files[key].title + (slot.error ? "读取失败" : "明细已读取"));
+    }
   }
 
   for (const [key, config] of Object.entries(files)) {
@@ -507,9 +522,10 @@ export function createRepairImport({ onApply }) {
     input.hidden = true;
     const choose = button("选择文件", () => input.click());
     choose.setAttribute("aria-label", "选择" + config.title + "文件");
-    const sample = button("使用示例", () => replace(key, {
-      origin: "合成示例", rows: config.sample, message: config.sample.length + " 行",
-    }));
+    const sample = button("使用示例", () => {
+      replace(key, { origin: "合成示例", rows: config.sample, message: config.sample.length + " 行" });
+      onChange("使用" + config.title + "示例");
+    });
     sample.dataset.sample = key;
     sample.setAttribute("aria-label", "使用" + config.title + "示例");
     const template = el("a", "下载 CSV 模板");
@@ -520,10 +536,15 @@ export function createRepairImport({ onApply }) {
       [row.name, row.spec, row.unit, row.price, row.aliases.join("、")]);
     template.href = "data:text/csv;charset=utf-8," + encodeURIComponent("\uFEFF" + Papa.unparse([config.headers, ...examples]) + "\r\n");
     template.setAttribute("aria-label", "下载" + config.title + " CSV 模板");
-    controls.append(choose, sample, template);
+    const resume = button("继续读取原件", () => {
+      const original = slots[key].original;
+      void loadFile(key, original.file, original);
+    });
+    const download = button("下载原件", () => downloadOriginal(slots[key].original.file));
+    controls.append(choose, sample, template, download, resume);
     const note = el("p");
     note.setAttribute("role", "status");
-    views[key] = { note };
+    views[key] = { note, resume, download };
     card.append(el("h3", config.title),
       el("small", (key === "repair" ? "PNG、JPEG、" : "") + "UTF-8 CSV 或 XLSX 首张表"),
       input, controls, note);
@@ -537,9 +558,10 @@ export function createRepairImport({ onApply }) {
     reviewed.checked = false;
     renderEditor(slot.rows.length - 1);
     refresh();
+    onChange("添加草稿行");
   });
-  reviewed.addEventListener("change", refresh);
-  apply.addEventListener("click", async () => {
+  reviewed.addEventListener("change", () => { refresh(); onChange("更新照片复核确认"); });
+  apply.addEventListener("click", () => {
     if (apply.disabled || !dialog.open) return;
     const { repair, contract } = slots;
     const repairRows = repair.photoUrl ? repair.rows.map(normalizedDraft) : repair.rows;
@@ -548,9 +570,13 @@ export function createRepairImport({ onApply }) {
     refresh();
     let failed = false;
     try {
-      await onApply(structuredClone({ repairRows, contractRows: contract.rows,
-        photoUrl: repair.photoUrl || null, sourceLabel: sourceLabel() }));
-      if (slots.repair === repair && slots.contract === contract) dialog.close();
+      onApply({
+        ...structuredClone({ repairRows, contractRows: contract.rows }),
+        photoUrl: repair.photoUrl || null, sourceLabel: sourceLabel(),
+        originals: { repair: repair.original, contract: contract.original },
+      });
+      dialog.close();
+      onChange("应用维修单与合同");
     } catch {
       failed = true;
     } finally {
@@ -560,9 +586,50 @@ export function createRepairImport({ onApply }) {
       if (failed) summary.textContent = "应用失败，请重试。";
     }
   });
-  find("[data-close]").addEventListener("click", () => dialog.close());
+  function closeDraft() {
+    dialog.close();
+    onChange("关闭导入草稿");
+  }
+  find("[data-close]").addEventListener("click", closeDraft);
+  dialog.addEventListener("cancel", event => { event.preventDefault(); closeDraft(); });
   trigger.addEventListener("click", () => {
     if (!dialog.open) dialog.showModal();
+    onChange("打开导入草稿");
   });
   refresh();
+
+  return {
+    originals: () => Object.values(slots).map(slot => slot?.original).filter(Boolean),
+    snapshot() {
+      const state = { reviewed: reviewed.checked, open: dialog.open };
+      for (const [key, slot] of Object.entries(slots)) {
+        if (!slot) continue;
+        const { origin, name, isPhoto, engine, rows, error, message } = slot;
+        state[key] = { origin, name, isPhoto, engine, rows, error, message, ref: slot.original?.ref };
+      }
+      return state;
+    },
+    restore(state = {}, lookup = () => null) {
+      for (const key of Object.keys(slots)) {
+        slots[key]?.controller?.abort();
+        const saved = state[key];
+        if (!saved) { slots[key] = null; continue; }
+        const original = lookup(saved.ref);
+        slots[key] = { ...saved, original, photoUrl: saved.isPhoto && original?.preview };
+        if (!saved.rows && !saved.error) slots[key].message = "上次读取尚未完成，请继续读取原件。";
+      }
+      reviewed.checked = Boolean(state.reviewed);
+      renderEditor();
+      refresh();
+      if (state.open && !dialog.open) dialog.showModal();
+      if (!state.open && dialog.open) dialog.close();
+    },
+    updateOriginals() {
+      if (slots.repair?.isPhoto && !slots.repair.photoUrl && slots.repair.original?.preview) {
+        slots.repair.photoUrl = slots.repair.original.preview;
+        renderEditor();
+      }
+      refresh();
+    },
+  };
 }

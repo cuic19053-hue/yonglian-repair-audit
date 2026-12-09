@@ -546,3 +546,18 @@ dialog::backdrop {
   .follow-fields :is(select,textarea) { font-size: 16px; }
   .item-heading strong { font-size: 16px; }
 }
+
+.workspace-tools, .history-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.workspace-tools:empty { display: none; }
+.workspace-tools button, .history-body select { max-width: 100%; overflow-wrap: anywhere; }
+#workspace-status { color: var(--muted); }
+.history-body { padding: 16px; margin: 0; }
+#history-message { width: 100%; }
+#startup-status { margin: 12px clamp(14px, 4vw, 70px); }

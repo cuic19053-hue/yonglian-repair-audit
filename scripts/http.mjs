@@ -1,3 +1,4 @@
+import { handleWorkspace } from "../backend/local.mjs";
 import { readFile } from "node:fs/promises";
 import { handleRepairOcr } from "../repair-ocr.mjs";
 
@@ -38,7 +39,9 @@ export async function serveFile(req, res, relativePath) {
 // Only the public OCR files and the SS02 service are shared with the dev server.
 export function localServices(req, res, next) {
   const path = (req.url ?? "/").split("?")[0];
-  if (path === "/api/repair-ocr") {
+  if (path.startsWith("/api/workspaces/")) {
+    handleWorkspace(req, res).catch(next);
+  } else if (path === "/api/repair-ocr") {
     handleRepairOcr(req, res, json).catch(next);
   } else if (path === "/api/status") {
     if (req.method !== "GET") return res.writeHead(405, { Allow: "GET" }).end();
