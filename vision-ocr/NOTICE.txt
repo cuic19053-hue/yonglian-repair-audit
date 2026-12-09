@@ -1,0 +1,30 @@
+SS02 browser OCR distribution
+
+Copy this directory, including its licenses, beside the published index.html
+as ./vision-ocr/. The adapter loads the following unmodified npm artifacts.
+The LSTM core includes WebAssembly. The two models are the 4.0.0_best_int
+variants. Versions and SHA-256 digests apply to the distributed files.
+
+worker.min.js
+  tesseract.js@6.0.1, dist/worker.min.js
+  https://registry.npmjs.org/tesseract.js/-/tesseract.js-6.0.1.tgz
+  38645599043239c0eb6db08a6504a92dcdc292200535f3e9339cd77c4443b842
+
+tesseract-core-lstm.wasm.js
+  tesseract.js-core@6.0.0, tesseract-core-lstm.wasm.js
+  https://registry.npmjs.org/tesseract.js-core/-/tesseract.js-core-6.0.0.tgz
+  775a35df6f2ae100e02609443e6bd5cafcd07983dd6175454ca4a432a7730687
+
+chi_sim.traineddata.gz
+  @tesseract.js-data/chi_sim@1.0.0, 4.0.0_best_int/chi_sim.traineddata.gz
+  https://registry.npmjs.org/@tesseract.js-data/chi_sim/-/chi_sim-1.0.0.tgz
+  b8a23f10c7de500891eb458a8adc9cc58ab7f242f08b7d149f5e9aea4ad5db7c
+
+eng.traineddata.gz
+  @tesseract.js-data/eng@1.0.0, 4.0.0_best_int/eng.traineddata.gz
+  https://registry.npmjs.org/@tesseract.js-data/eng/-/eng-1.0.0.tgz
+  45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91
+
+See worker.min.js.LICENSE.txt and licenses/ for the worker's notices,
+the Apache 2.0 licenses of Tesseract.js, its core and the trained data,
+and notices for their bundled dependencies.

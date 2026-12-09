@@ -1,0 +1,220 @@
+// Start the app with npm start, then run npm run test:browser.
+// Against Pages: TEST_URL=https://owner.github.io/yonglian-repair-audit/ npm run test:browser
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { buffer } from "node:stream/consumers";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright-core";
+import Papa from "papaparse";
+
+const base = new URL(process.env.TEST_URL || "http://127.0.0.1:4187/");
+if (!base.pathname.endsWith("/index.html") && !base.pathname.endsWith("/")) base.pathname += "/";
+const home = new URL("index.html", base);
+const staticHome = new URL(home);
+const chromeArgs = [];
+if (["localhost", "[::1]"].includes(home.hostname) || /^127(?:\.\d+){3}$/.test(home.hostname)) {
+  // Use the same static files on the same port, exercising the production OCR branch.
+  staticHome.hostname = "ss02-browser.test";
+  const address = home.hostname === "localhost" ? "127.0.0.1" : home.hostname;
+  chromeArgs.push("--host-resolver-rules=MAP ss02-browser.test " + address, "--no-proxy-server");
+}
+
+const chromeOnMac = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+let browser;
+before(async () => {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || (existsSync(chromeOnMac) ? chromeOnMac : undefined),
+    headless: true,
+    args: chromeArgs,
+  });
+});
+after(async () => { await browser?.close(); });
+
+async function openHome(t, url = home, viewport = { width: 1280, height: 860 }) {
+  const context = await browser.newContext({ viewport, serviceWorkers: "block" });
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  t.after(async () => {
+    await context.close();
+    assert.deepEqual(errors, [], "Uncaught browser errors");
+  });
+  page.setDefaultTimeout(15_000);
+  const response = await page.goto(url.href);
+  assert.ok(response?.ok(), `Opening ${url.href} returned ${response?.status()}`);
+  assert.equal(new URL(page.url()).pathname, url.pathname);
+  await page.locator("#repair-import").waitFor();
+  return page;
+}
+
+async function auditCsv(page) {
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#export-audit").click(),
+  ]);
+  assert.match(file.suggestedFilename(), /\.csv$/i);
+  const stream = await file.createReadStream();
+  assert.ok(stream, await file.failure());
+  const csv = (await buffer(stream)).toString("utf8");
+  const { data, errors } = Papa.parse(csv, { header: true, skipEmptyLines: true });
+  assert.deepEqual(errors, []);
+  return data;
+}
+
+async function checkMobile(page) {
+  const sizes = await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise(requestAnimationFrame);
+    const dialogBody = document.querySelector("dialog[open] .rimp-body");
+    return {
+      viewport: document.documentElement.clientWidth,
+      document: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+      dialogOverflow: dialogBody ? dialogBody.scrollWidth - dialogBody.clientWidth : 0,
+    };
+  });
+  assert.ok(sizes.viewport <= 375 && sizes.document <= sizes.viewport + 1 && sizes.dialogOverflow <= 1,
+    "Horizontal overflow on mobile: " + JSON.stringify(sizes));
+}
+
+// Use an independent, legible receipt with values absent from the built-in demo.
+// Draw it as pixels so neither the parser nor the OCR engine can read hidden text.
+async function receiptPng(page) {
+  const encoded = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1500;
+    canvas.height = 520;
+    const g = canvas.getContext("2d");
+    g.fillStyle = "white";
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = "black";
+    g.font = '42px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
+    const xs = [48, 450, 760, 965, 1175];
+    const lines = [
+      ["配件名称", "规格", "单位", "数量", "维修单价"],
+      ["启动电池", "BAT-24", "块", "2", "540.00"],
+      ["制动软管", "BR-18", "条", "1", "72.00"],
+    ];
+    lines.forEach((line, i) => line.forEach((cell, j) => g.fillText(cell, xs[j], 100 + i * 150)));
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  return Buffer.from(encoded, "base64");
+}
+
+test("Automotive sample exposes the original proof, contract match, and pending amounts", async (t) => {
+  const page = await openHome(t);
+  assert.match(await page.locator("#formula").innerText(), /520\.00.*480\.00.*2.*80\.00/);
+  await page.locator("#photo-frame").click();
+  await page.locator("#large-photo").evaluate((image) => image.decode());
+  assert.ok(await page.locator("#large-mark").isVisible());
+  await page.locator("#close-photo").click();
+  await page.locator("#show-contract").click();
+  assert.match(await page.locator("#catalog-rows .highlight").innerText(), /车辆启动蓄电池/);
+  await page.locator("#catalog-close").click();
+  const records = await auditCsv(page);
+  assert.equal(records.length, 4);
+  const amount = (name) => records.find((row) => row.配件名称 === name)?.已匹配超价差额;
+  assert.equal(Number(amount("车辆启动蓄电池")), 80);
+  assert.equal(amount("空气滤芯"), "");
+  assert.equal(amount("雨刷连杆"), "");
+});
+
+test("Static browser OCR reads two rows; corrected and confirmed import exports an 80 yuan difference", async (t) => {
+  const page = await openHome(t, staticHome, { width: 375, height: 812 });
+  const context = page.context();
+  const requests = [];
+  const assetResponses = [];
+  const workers = [];
+  context.on("request", (req) => {
+    if (/^https?:/.test(req.url())) requests.push({ method: req.method(), url: req.url() });
+  });
+  context.on("response", (response) => {
+    if (response.url().startsWith(new URL("vision-ocr/", staticHome).href))
+      assetResponses.push({ url: response.url(), status: response.status() });
+  });
+  page.on("worker", (worker) => workers.push(worker.url()));
+  await checkMobile(page);
+  await page.locator("#repair-import").click();
+  await page.locator("#contract-file").setInputFiles({
+    name: "车辆配件合同.csv", mimeType: "text/csv",
+    buffer: Buffer.from("配件名称,规格,单位,合同单价,别名\r\n启动电池,BAT-24,块,500,\r\n制动软管,BR-20,条,70,\r\n"),
+  });
+  const apply = page.locator("#repair-import-apply");
+  assert.ok(await apply.isDisabled(), "Both inputs are required");
+  await page.locator("#repair-file").setInputFiles({
+    name: "车辆维修凭据.png", mimeType: "image/png", buffer: await receiptPng(page),
+  });
+
+  const rows = page.locator("[data-draft-row]");
+  await rows.first().waitFor({ timeout: 180_000 });
+  const source = await page.locator('[data-slot="repair"] p').innerText();
+  assert.match(source, /浏览器 OCR.*已按表头分列/);
+  assert.equal(await rows.count(), 2, source);
+  const field = (i, key) => rows.nth(i).locator('[data-field="' + key + '"]');
+  for (const [i, [spec, qty, price]] of [["BAT-24", 2, 540], ["BR-18", 1, 72]].entries()) {
+    assert.ok((await field(i, "name").inputValue()).trim(), "OCR returned an empty part name");
+    assert.equal((await field(i, "spec").inputValue()).replace(/\s/g, ""), spec, "OCR part specification");
+    assert.equal(Number(await field(i, "qty").inputValue()), qty, "OCR quantity on row " + (i + 1));
+    assert.equal(Number(await field(i, "price").inputValue()), price, "OCR price on row " + (i + 1));
+  }
+  assert.ok(workers.some((url) => url === new URL("vision-ocr/worker.min.js", staticHome).href), "Local OCR worker started");
+  for (const name of ["worker.min.js", "tesseract-core-lstm.wasm.js", "chi_sim.traineddata.gz", "eng.traineddata.gz"]) {
+    const url = new URL("vision-ocr/" + name, staticHome).href;
+    assert.ok(assetResponses.some((response) => response.url === url), "Missing OCR asset response: " + name);
+  }
+  assert.deepEqual(assetResponses.filter(({ status }) => status < 200 || status >= 300), []);
+  assert.ok(await apply.isDisabled(), "OCR must not apply automatically");
+  await checkMobile(page);
+
+  // Chinese name transcription can vary by platform. Review against the rendered receipt.
+  for (const [i, cells] of [
+    { name: "启动电池", spec: "BAT-24", unit: "块" },
+    { name: "制动软管", spec: "BR-18", unit: "条" },
+  ].entries()) {
+    for (const [key, value] of Object.entries(cells)) await field(i, key).fill(value);
+  }
+  const reviewed = page.locator("#repair-reviewed");
+  await field(0, "price").fill("541");
+  await reviewed.check();
+  await field(0, "price").fill("540");
+  assert.ok(!await reviewed.isChecked() && await apply.isDisabled(), "Correction invalidates confirmation");
+  await reviewed.check();
+  await apply.click();
+  await page.locator("#repair-import-dialog").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#source").innerText(), /浏览器 OCR.*车辆维修凭据\.png.*车辆配件合同\.csv/);
+  assert.match(await page.locator("#formula").innerText(), /540\.00.*500\.00.*2.*80\.00/);
+  assert.match(await page.locator("#excess").innerText(), /80\.00/);
+  assert.ok(await page.locator("#photo-mark").isVisible(), "Original OCR bbox survives correction");
+  const records = await auditCsv(page);
+  assert.deepEqual(records.map((row) => row.配件名称), ["启动电池", "制动软管"]);
+  assert.equal(Number(records[0].已匹配超价差额), 80);
+  assert.equal(records[1].已匹配超价差额, "");
+  assert.match(records[0].维修单来源, /车辆维修凭据\.png/);
+  assert.match(records[0].匹配合同来源, /车辆配件合同\.csv/);
+  await checkMobile(page);
+  assert.deepEqual(requests.filter(({ method, url }) => method !== "GET" || new URL(url).origin !== staticHome.origin), [],
+    "Static OCR may only fetch same-origin assets");
+  t.diagnostic("Real browser OCR recognized quantities 2/1 and prices 540/72; no POST requests");
+});
+
+test("Invalid photos and contracts block application and allow replacement", async (t) => {
+  const page = await openHome(t);
+  await page.locator("#repair-import").click();
+  const apply = page.locator("#repair-import-apply");
+  await page.locator('[data-sample="repair"]').click();
+  await page.locator('[data-sample="contract"]').click();
+  assert.ok(await apply.isEnabled());
+  const cases = [
+    ["repair", "损坏.png", "image/png", Buffer.from("not a photo"), /PNG|JPEG|解码/],
+    ["contract", "错误编码.csv", "text/csv", Buffer.from([0xff, 0xfe]), /UTF-8/],
+    ["contract", "表头不全.csv", "text/csv", Buffer.from("配件名称,规格\n启动电池,BAT-24"), /缺少/],
+  ];
+  for (const [key, name, mimeType, bytes, expected] of cases) {
+    await page.locator("#" + key + "-file").setInputFiles({ name, mimeType, buffer: bytes });
+    const error = page.locator(`[data-slot="${key}"] .rimp-error`);
+    await error.waitFor();
+    assert.match(await error.innerText(), expected);
+    assert.ok(await apply.isDisabled(), name);
+    await page.locator(`[data-sample="${key}"]`).click();
+    assert.ok(await apply.isEnabled(), "Recovered after " + name);
+  }
+});

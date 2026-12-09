@@ -1,0 +1,116 @@
+#repair-import-dialog {
+  --rimp-ink: #1e323c;
+  --rimp-muted: #55676d;
+  --rimp-line: #ccd5d5;
+  --rimp-accent: #23576a;
+  box-sizing: border-box;
+  width: min(960px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #869e8e;
+  border-radius: 12px;
+  background: #f4f7f2;
+  color: var(--rimp-ink);
+  font: 14px/1.5 Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  box-shadow: 0 18px 70px #122c2259;
+}
+#repair-import-dialog[open] { display: flex; flex-direction: column; }
+#repair-import-dialog::backdrop { background: #10251fd4; }
+#repair-import-dialog [hidden] { display: none; }
+#repair-import-dialog * { box-sizing: border-box; }
+#repair-import-dialog :is(h2, h3, p, figure, fieldset) { margin: 0; }
+#repair-import-dialog h2 { font-size: clamp(18px, 3vw, 24px); color: inherit; }
+#repair-import-dialog h3 { font-size: 17px; color: inherit; }
+#repair-import-dialog :is(button, input, a) { font: inherit; }
+#repair-import-dialog :is(button, a, input):focus-visible {
+  outline: 3px solid #bd7b26;
+  outline-offset: 2px;
+}
+#repair-import-dialog button {
+  cursor: pointer;
+  border-radius: 5px;
+  padding: 5px 12px;
+  border: 1px solid #99b3a3;
+  background: white;
+  color: var(--rimp-ink);
+  font: inherit;
+}
+#repair-import-dialog button:hover:enabled { background: #e4eeee; }
+.rimp-head, .rimp-foot, .rimp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.rimp-head, .rimp-foot { padding: 14px 20px; flex: none; }
+.rimp-head { background: #1b303a; color: #fff; }
+.rimp-foot { border-top: 1px solid var(--rimp-line); background: white; }
+.rimp-body { padding: 16px 20px 20px; overflow: auto; overscroll-behavior: contain; }
+.rimp-hint, .rimp-slots small, .rimp-foot p { color: var(--rimp-muted); }
+.rimp-slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.rimp-slots section, #repair-import-dialog fieldset {
+  min-width: 0;
+  border: 1px solid var(--rimp-line);
+  border-radius: 7px;
+  background: white;
+  padding: 12px;
+}
+.rimp-slots section { display: grid; align-content: start; gap: 7px; }
+.rimp-actions { justify-content: flex-start; flex-wrap: wrap; }
+.rimp-actions a { color: var(--rimp-accent); text-underline-offset: 3px; }
+.rimp-slots p, .rimp-foot p { overflow-wrap: anywhere; }
+.rimp-slots .rimp-error { color: #943b1c; }
+#repair-draft { margin-top: 20px; }
+.rimp-progress {
+  display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center;
+  margin-block: 8px; color: var(--rimp-muted);
+}
+.rimp-progress progress { width: min(120px, 35%); accent-color: var(--rimp-accent); }
+#repair-draft figure {
+  display: grid; justify-items: center; margin-block: 8px 14px;
+  padding: 8px; border: 1px solid var(--rimp-line); border-radius: 6px; background: #e6ece7;
+}
+.rimp-image { position: relative; max-width: 100%; }
+.rimp-image img { display: block; max-height: 52dvh; max-width: 100%; width: auto; height: auto; }
+.rimp-image [data-bbox] {
+  position: absolute;
+  pointer-events: none;
+  outline: 2px solid #bc671c;
+  background: #ffbb4629;
+}
+#repair-import-dialog [data-draft-rows] { display: grid; gap: 8px; margin-bottom: 10px; }
+#repair-import-dialog fieldset {
+  display: grid;
+  grid-template-columns: 1.65fr 1.3fr .6fr .7fr .9fr auto;
+  align-items: end;
+  gap: 8px;
+}
+#repair-import-dialog legend { padding: 0 4px; font-weight: 650; }
+#repair-import-dialog fieldset label {
+  display: grid; gap: 3px; min-width: 0; margin: 0; color: var(--rimp-muted); font-size: 13px;
+}
+#repair-import-dialog fieldset input {
+  min-width: 0; width: 100%; height: 34px; padding: 5px 7px;
+  border: 1px solid #a9bbae; border-radius: 4px; color: var(--rimp-ink); background: white;
+}
+#repair-import-dialog .rimp-confirm { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
+#repair-import-dialog .rimp-confirm input { width: 18px; height: 18px; margin: 0; accent-color: var(--rimp-accent); }
+#repair-import-dialog #repair-import-apply {
+  flex: none; font-weight: 650; color: white; background: var(--rimp-accent); padding: 8px 16px;
+}
+#repair-import-dialog button:disabled { opacity: .58; cursor: default; }
+@media (max-width: 650px) {
+  #repair-import-dialog { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); }
+  .rimp-head, .rimp-body, .rimp-foot { padding: 10px 12px; }
+  .rimp-slots { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #repair-import-dialog fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rimp-foot p { max-height: 4.5em; overflow: auto; }
+}

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#182d38" />
+    <link rel="icon" href="data:," />
+    <title>一单查价 · 车辆维修合同核对</title>
+    <link rel="stylesheet" href="./repair.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div>
+        <i aria-hidden="true"><svg
+  class="lucide lucide-scan-line"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+  <path d="M7 12h10" />
+</svg></i><strong>一单查价</strong
+        ><span>社会服务 · 车辆管理</span>
+      </div>
+    </header>
+    <main>
+      <div class="mast">
+        <div>
+          <small>SS02 · 采购复核</small>
+          <h1>车辆维修合同核价</h1>
+        </div>
+        <div class="toolbar">
+          <button id="export-audit">导出核价明细</button>
+          <button id="sample">重载模拟单</button
+          ><button id="repair-import" class="accent">
+            <i aria-hidden="true"><svg
+  class="lucide lucide-files"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" />
+  <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" />
+  <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" />
+</svg></i>导入维修单与合同
+          </button>
+        </div>
+      </div>
+      <div class="summary" aria-label="维修单核价摘要">
+        <div><small>已匹配超价差额</small><b id="excess"></b></div>
+        <div><small>超合同价</small><b id="over-count"></b></div>
+        <div><small>需人工核实</small><b id="review-count"></b></div>
+        <div><small>符合合同价</small><b id="ok-count"></b></div>
+      </div>
+      <div class="desk">
+        <section class="list">
+          <header>
+            <h2>维修明细</h2>
+            <span id="source"></span>
+          </header>
+          <div class="filters" aria-label="筛选维修单结果">
+            <button data-filter="all">全部</button
+            ><button data-filter="over">超价</button
+            ><button data-filter="pending">待核实</button>
+          </div>
+          <div id="items"></div>
+        </section>
+        <section class="proof" aria-label="维修单与合同证据">
+          <header>
+            <h2 id="detail-title">配件核对</h2>
+            <span id="detail-state"></span>
+          </header>
+          <article id="detail">
+            <div class="documents">
+              <section>
+                <div class="sheet-title">
+                  <i aria-hidden="true"><svg
+  class="lucide lucide-clipboard-list"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+  <path d="M12 11h4" />
+  <path d="M12 16h4" />
+  <path d="M8 11h.01" />
+  <path d="M8 16h.01" />
+</svg></i>
+                  <h3>维修单原行</h3>
+                </div>
+                <div id="repair-row"></div>
+                <div id="repair-image" hidden>
+                  <button
+                    id="photo-frame"
+                    title="放大凭据原图，查看当前行"
+                    aria-label="放大维修单原图"
+                  >
+                    <img id="photo" alt="当前维修报价凭据" /><span
+                      id="photo-mark"
+                      hidden
+                    ></span>
+                  </button>
+                </div>
+              </section>
+              <section>
+                <div class="sheet-title">
+                  <i aria-hidden="true"><svg
+  class="lucide lucide-files"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" />
+  <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" />
+  <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" />
+</svg></i>
+                  <h3>合同价目依据</h3>
+                </div>
+                <div id="contract-row"></div>
+                <button id="show-contract" class="text-button">
+                  打开合同价目 <i aria-hidden="true"><svg
+  class="lucide lucide-chevron-right"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m9 18 6-6-6-6" />
+</svg></i>
+                </button>
+              </section>
+            </div>
+            <div class="finding">
+              <h3 id="finding-title"></h3>
+              <p id="finding"></p>
+              <strong id="formula"></strong>
+            </div>
+          </article>
+          <p id="empty" hidden>此筛选下没有维修项目。</p>
+        </section>
+      </div>
+      <p class="foot">
+        按同一车型组、币种与计价口径核对；未确定规格、目录外及重复疑点由采购复核。
+      </p>
+    </main>
+    <dialog id="catalog" aria-labelledby="catalog-title">
+      <header>
+        <h2 id="catalog-title">合同配件价目</h2>
+        <button id="catalog-close">关闭</button>
+      </header>
+      <div id="catalog-rows"></div>
+    </dialog>
+    <dialog id="photo-detail" aria-labelledby="photo-title">
+      <header>
+        <h2 id="photo-title">维修单凭据</h2>
+        <button id="close-photo">关闭</button>
+      </header>
+      <div class="large-sheet">
+        <img id="large-photo" alt="维修单凭据全图" /><span
+          id="large-mark"
+          hidden
+        ></span>
+      </div>
+      <a id="sample-download" download="模拟维修报价单.png"
+        >下载模拟维修单 PNG</a
+      >
+    </dialog>
+    <script type="module" src="./repair.js"></script>
+  </body>
+</html>
