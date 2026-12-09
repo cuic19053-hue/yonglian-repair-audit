@@ -1,5 +1,5 @@
 import { historyList } from "./workspace-history.js";
-import { auditRepair, matchedExcessTotal, demoRepairs, demoContract } from "./repair-audit.js";
+import { auditRepair, evaluateRequote, matchedExcessTotal, demoRepairs, demoContract } from "./repair-audit.js";
 import { openWorkspace } from './workspace-store.js';
 import { createRepairImport, asDataUrl } from "./repair-import.js";
 import Papa from "papaparse";
@@ -76,6 +76,7 @@ function showRow() {
   }
   const record = followUps[selected];
   document.querySelector(".follow-fields").hidden = !record;
+  showRequote();
   $("follow-status").value = record?.status ?? "待处置";
   $("follow-note").value = record?.note ?? "";
   $("follow-hint").textContent = record ? "处置状态和备注随核价明细一起导出。" : "本行符合合同价，无需处置。";
@@ -123,6 +124,65 @@ function showRow() {
   }
 }
 
+function currentRequote(i) {
+  return evaluateRequote(audits[i], repairs[i].qty, followUps[i]?.revisedPrice);
+}
+
+function showRequote() {
+  const result = audits[selected];
+  $("requote-form").hidden = result.status !== "over";
+  if (result.status !== "over") return;
+  const quote = currentRequote(selected);
+  $("requote-unit").textContent = repairs[selected].unit;
+  $("requote-price").value = quote ? String(quote.price) : "";
+  $("requote-price").setCustomValidity("");
+  $("clear-requote").hidden = !quote;
+  $("requote-result").textContent = quote
+    ? "已登记 " + money(quote.price) + " / " + repairs[selected].unit + " · 复报后本行超价 " + money(quote.excess)
+    : "收到维修方新报价后登记，可与首次报价对照。";
+}
+
+function latestQuoteSummary() {
+  let count = 0;
+  const latest = audits.map((result, i) => {
+    const quote = currentRequote(i);
+    if (!quote) return result;
+    count++;
+    return {status: "over", excess: quote.excess};
+  });
+  const total = matchedExcessTotal(latest);
+  return count ? "已复报 " + count + " 行 · 按最新报价已匹配超价 " + (total === null ? "需复算" : money(total)) : "";
+}
+
+function refreshLatest() {
+  const summary = latestQuoteSummary();
+  for (const id of ["latest-total", "review-latest"]) {
+    $(id).textContent = summary;
+    $(id).hidden = !summary;
+  }
+}
+
+$("requote-price").oninput = () => $("requote-price").setCustomValidity("");
+$("requote-form").onsubmit = event => {
+  event.preventDefault();
+  const input = $("requote-price");
+  const quote = evaluateRequote(audits[selected], repairs[selected].qty, input.value.trim());
+  if (!quote) {
+    input.setCustomValidity("请输入可精确到分的非负单价，且行金额须在可计算范围内。");
+    input.reportValidity();
+    return;
+  }
+  followUps[selected].revisedPrice = quote.price;
+  showRequote();
+  refreshLatest();
+  save("登记维修方复报价");
+};
+$("clear-requote").onclick = () => {
+  delete followUps[selected].revisedPrice;
+  showRequote();
+  refreshLatest();
+  save("撤销维修方复报价");
+};
 function contractEvidence(result) {
   return result.match ? [result.match] : result.candidates || [];
 }
@@ -297,6 +357,7 @@ function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, original
   drawOriginals();
   $("source").textContent = sourceLabel + " · " + repairs.length + " 行";
   totalExcess = matchedExcessTotal(audits);
+  refreshLatest();
   $("excess").textContent = totalExcess === null ? "需复算" : money(totalExcess);
   $("over-count").textContent =
     audits.filter((x) => x.status === "over").length + " 项";
@@ -402,6 +463,8 @@ function reviewLine(result, i) {
     }
     if (!result.candidates.length) evidence.push(["合同依据", "暂无对应的合同条目"]);
   }
+  const quote = currentRequote(i);
+  if (quote) evidence.push(["维修方复报单价", money(quote.price)], ["复报后本行超价", money(quote.excess)]);
   evidence.push(["处置状态", followUps[i].status], ["跟进备注", followUps[i].note || "暂无备注"]);
   line.append(fields(evidence));
   return line;
@@ -451,11 +514,13 @@ $("print-review").onclick = () => window.print();
 $("export-audit").onclick = () => {
   const rows = audits.map((result, i) => {
     const row = repairs[i];
+    const quote = currentRequote(i);
     return {
       核对结果: labels[result.status],
       处置状态: followUps[i]?.status ?? "无需处置", 处置备注: followUps[i]?.note ?? "",
       配件名称: row.name, 规格: row.spec, 单位: row.unit, 数量: row.qty,
       维修单价: row.price, 匹配合同单价: result.match?.price ?? "",
+      维修方复报单价: quote?.price ?? "", 复报后本行超价: quote?.excess ?? "",
       已匹配超价差额: result.excess ?? "", 依据: result.reason,
       维修单来源: row.source, 匹配合同来源: result.match?.source ?? "",
       待核对合同候选: result.match ? "" : result.candidates.map(item => item.source).join(" / "),

@@ -577,3 +577,12 @@ dialog::backdrop {
 #startup-status { margin: 12px clamp(14px, 4vw, 70px); }
 .version-search { box-sizing: border-box; min-width: 0; max-width: 100%; width: min(17rem, 100%); padding: 7px 10px; border-radius: 5px; border: 1px solid #82988c; background: #fff; color: #152d27; font: inherit; }
 .version-search:focus-visible { outline: 2px solid #32836b; outline-offset: 2px; }
+
+#requote-form { padding:12px 14px; margin:10px 0 14px; border-left:3px solid #50756a; background:#eff5f0; }
+#requote-form label { font-weight:700; }
+#requote-form label small { color:#435b50; font-weight:500; }
+#requote-form > div { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:7px 0; }
+#requote-price { border:1px solid #95aaa0; background:white; border-radius:4px; padding:6px 9px; width:106px; font:inherit; }
+#requote-form button[type=submit] { background:#245649; color:white; }
+#requote-result, #latest-total, #review-latest { font-size:13px; font-variant-numeric:tabular-nums; }
+#review-latest { margin-top:8px; font-weight:650; }

@@ -71,7 +71,7 @@
       </div>
       <div class="summary" aria-label="维修单核价摘要">
         <div class="summary-total">
-          <div><small>全单已匹配超价差额</small><b id="excess"></b></div>
+          <div><small>首次报价 · 已匹配超价差额</small><b id="excess"></b><small id="latest-total" hidden></small></div>
           <button id="open-review" type="button">预览异常核对单</button>
         </div>
         <div><small>超合同价</small><b id="over-count"></b></div>
@@ -123,6 +123,11 @@
                 <a href="#evidence">查看核价依据 ↓</a>
               </div>
             </section>
+            <form id="requote-form" hidden>
+              <label for="requote-price">维修方复报价 <small>元 / <span id="requote-unit"></span></small></label>
+              <div><input id="requote-price" type="text" autocomplete="off" inputmode="decimal" maxlength="32" placeholder="新单价"><button type="submit">登记复报价</button><button type="button" id="clear-requote" hidden>撤销登记</button></div>
+              <p id="requote-result" role="status"></p>
+            </form>
             <div class="documents" id="evidence" tabindex="-1" aria-label="维修单与合同原始依据">
               <section>
                 <div class="sheet-title">
@@ -243,7 +248,8 @@
           <h1 id="review-title" tabindex="-1">车辆维修异常核对单</h1>
           <p id="review-document"></p>
         </header>
-        <div class="review-total"><span>全单已匹配超价差额</span><strong id="review-amount"></strong></div>
+        <div class="review-total"><span>首次报价 · 已匹配超价差额</span><strong id="review-amount"></strong></div>
+        <p id="review-latest" hidden></p>
         <p id="review-counts"></p>
         <p class="amount-basis">金额口径（人民币元）：按相同税费口径与计价单位核对。逐行用高于合同的单价差乘以维修数量，四舍五入到分，再合计。低价行不抵扣，人工待核行不计入。</p>
         <div id="review-lines"></div>

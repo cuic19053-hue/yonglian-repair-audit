@@ -186,6 +186,15 @@ function checkLine(line, duplicate, emptyContract) {
   return { status: over ? "over" : "ok", reason: reason + "（按同一税口径核对）", match, candidates, unitDelta, excess };
 }
 
+export function evaluateRequote(result, quantity, price) {
+  if (result?.status !== "over") return null;
+  const cents = centsOf(price);
+  const qty = decimal(quantity);
+  if (cents === null || !qty || qty.number <= 0) return null;
+  const excess = lineExcess(cents - centsOf(result.match.price), qty);
+  return excess === null ? null : {price: Number(price), excess};
+}
+
 export function matchedExcessTotal(audits) {
   const total = audits.reduce((sum, row) =>
     row.status === "over" ? sum + centsOf(row.excess) : sum, 0n);

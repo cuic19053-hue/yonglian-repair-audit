@@ -731,3 +731,33 @@ test("SS02 procurement print layout paginates a long statement through its final
   const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || [];
   assert.ok(pages.length > 1, "All 32 lines must flow onto successive PDF pages");
 });
+
+test("supplier requote preserves original variance, reopens from the workspace, prints, exports and clears", async t => {
+  const page = await openHome(t);
+  const input = page.locator("#requote-price");
+  const submit = page.getByRole("button", {name:"登记复报价"});
+  await input.fill("490.001");
+  await submit.click();
+  assert.equal(await input.evaluate(el => el.checkValidity()), false);
+  assert.ok(await page.locator("#latest-total").isHidden());
+  await input.fill("490");
+  await submit.click();
+  assert.match(await page.locator("#latest-total").innerText(), /已复报 1 行.*¥20.00/);
+  assert.equal(await page.locator("#excess").innerText(), "¥80.00");
+  await saved(page);
+  await page.reload();
+  await page.locator("#latest-total").filter({hasText:"¥20.00"}).waitFor();
+  assert.equal(await input.inputValue(), "490");
+  await page.locator("#open-review").click();
+  assert.match(await page.locator("#review-latest").innerText(), /¥20.00/);
+  assert.match(await page.locator("#review-lines").innerText(), /维修方复报单价.*¥490.00/s);
+  await page.locator("#close-review").click();
+  const [battery, pending] = await auditCsv(page);
+  assert.deepEqual([battery.维修方复报单价,battery.复报后本行超价,battery.已匹配超价差额,pending.维修方复报单价], ["490","20","80",""]);
+  await input.fill("0");
+  await submit.click();
+  assert.match(await page.locator("#requote-result").innerText(), /¥0.00/);
+  await page.locator("#clear-requote").click();
+  assert.ok(await page.locator("#latest-total").isHidden());
+  assert.equal(await input.inputValue(), "");
+});
