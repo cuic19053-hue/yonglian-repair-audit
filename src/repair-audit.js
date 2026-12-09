@@ -186,6 +186,12 @@ function checkLine(line, duplicate, emptyContract) {
   return { status: over ? "over" : "ok", reason: reason + "（按同一税口径核对）", match, candidates, unitDelta, excess };
 }
 
+export function matchedExcessTotal(audits) {
+  const total = audits.reduce((sum, row) =>
+    row.status === "over" ? sum + centsOf(row.excess) : sum, 0n);
+  return yuan(total);
+}
+
 export function auditRepair(repairRows, contractRows) {
   const contracts = contractRows ?? [];
   const index = contractIndex(contracts);

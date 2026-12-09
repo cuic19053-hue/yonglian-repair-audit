@@ -1,4 +1,5 @@
-import { auditRepair, demoRepairs, demoContract } from "./repair-audit.js";
+import { historyList } from "./workspace-history.js";
+import { auditRepair, matchedExcessTotal, demoRepairs, demoContract } from "./repair-audit.js";
 import { openWorkspace } from './workspace-store.js';
 import { createRepairImport, asDataUrl } from "./repair-import.js";
 import Papa from "papaparse";
@@ -44,6 +45,9 @@ let repairs = [],
   followUps = [],
   selected = -1,
   filter = "all",
+  searchTerms = [],
+  searchIndex = [],
+  totalExcess,
   photoUrl = null;
 function showRow() {
   const row = repairs[selected],
@@ -98,7 +102,7 @@ function showRow() {
       width: box.w * 100 + "%",
       height: box.h * 100 + "%",
     });
-  const targets = result.match ? [result.match] : result.candidates || [];
+  const targets = contractEvidence(result);
   $("contract-row").replaceChildren();
   if (!targets.length)
     $("contract-row").append(
@@ -119,9 +123,36 @@ function showRow() {
   }
 }
 
-function inFilter(i) {
-  return filter === "all" || (filter === "over" ? audits[i].status === "over" : isPending(audits[i]));
+function contractEvidence(result) {
+  return result.match ? [result.match] : result.candidates || [];
 }
+
+function normalizeSearch(text) {
+  return text.normalize("NFKC").toLowerCase().replace(/第\s*(\d+)\s*行/gu, "第$1行").trim();
+}
+
+function updateQuery(value) {
+  $("line-query").value = value;
+  searchTerms = normalizeSearch(value).split(/\s+/u).filter(Boolean);
+  $("clear-query").hidden = !value;
+}
+
+function inFilter(i) {
+  const statusMatches = filter === "all" || (filter === "over" ? audits[i].status === "over" : isPending(audits[i]));
+  return statusMatches && (!searchTerms.length || searchIndex[i].some(source => searchTerms.every(term => source.includes(term))));
+}
+
+$("line-query").oninput = event => {
+  updateQuery(event.target.value);
+  drawList();
+  save("定位维修明细");
+};
+$("clear-query").onclick = () => {
+  updateQuery("");
+  drawList();
+  save("清除明细搜索");
+  $("line-query").focus();
+};
 
 function isOpen(record) {
   return record != null && record.status !== "已核实";
@@ -130,7 +161,7 @@ function isOpen(record) {
 function nextOpen() {
   for (let step = 1; step < followUps.length; step++) {
     const i = (selected + step) % followUps.length;
-    if (isOpen(followUps[i])) return i;
+    if (isOpen(followUps[i]) && (!searchTerms.length || inFilter(i))) return i;
   }
   return -1;
 }
@@ -140,7 +171,7 @@ function updateQueue() {
   $("remaining").textContent = `本单待处置 ${count} 项`;
   const next = $("next-open");
   next.disabled = nextOpen() < 0;
-  next.textContent = !count ? "已无待处置项" : next.disabled ? "仅本行待处置" : "下一条待处置";
+  next.textContent = !count ? "已无待处置项" : next.disabled ? (searchTerms.length ? "当前结果无其他待处置项" : "仅本行待处置") : "下一条待处置";
 }
 
 function itemButton(i) {
@@ -193,6 +224,7 @@ function drawList() {
     fragment.append(button);
   });
   if (selected < 0 || !inFilter(selected)) selected = first;
+  $("result-count").textContent = fragment.childElementCount + " / " + repairs.length + " 行";
   if (first < 0) fragment.append(node("p", "当前筛选为 0 项", "doc-note list-empty"));
   $("items").replaceChildren(fragment);
   for (const button of $("items").querySelectorAll(".item"))
@@ -229,6 +261,7 @@ $("next-open").onclick = () => {
   if (next >= 0) selectRow(next);
 };
 $("clear-filter").onclick = () => {
+  updateQuery("");
   filter = "all";
   drawList();
   save("清除明细筛选");
@@ -244,6 +277,12 @@ function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, original
   repairs = repairRows;
   catalog = contractRows;
   audits = checked;
+  // Match the filename and row number against the same piece of evidence.
+  searchIndex = repairs.map((row, i) =>
+    [row, ...contractEvidence(checked[i])].map(item =>
+      normalizeSearch([row.name, row.spec, item.name, item.spec, item.source].join(" "))));
+
+  updateQuery(typeof view.query === "string" ? view.query : "");
   // The import order is stable within a document, including duplicate part names.
   followUps = checked.map(result => result.status === "ok" ? null : { status: "待处置", note: "" });
   activeOriginals = originals;
@@ -257,14 +296,8 @@ function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, original
   followUps = followUps.map((record, index) => record && (view.followUps?.[index] || record));
   drawOriginals();
   $("source").textContent = sourceLabel + " · " + repairs.length + " 行";
-  const totalCents = audits.reduce(
-    (sum, item) =>
-      sum + (item.status === "over" ? Math.round(item.excess * 100) : 0),
-    0,
-  );
-  $("excess").textContent = Number.isSafeInteger(totalCents)
-    ? money(totalCents / 100)
-    : "需复算";
+  totalExcess = matchedExcessTotal(audits);
+  $("excess").textContent = totalExcess === null ? "需复算" : money(totalExcess);
   $("over-count").textContent =
     audits.filter((x) => x.status === "over").length + " 项";
   $("review-count").textContent = audits.filter(isPending).length + " 项";
@@ -348,6 +381,73 @@ $("photo-zoom").onclick = () => {
 };
 $("close-photo").onclick = () => $("photo-detail").close();
 $("photo-detail").onclose = () => $("large-photo").removeAttribute("src");
+function reviewLine(result, i) {
+  const row = repairs[i];
+  const line = node("article", null, "review-line");
+  const head = node("div", null, "review-line-title");
+  head.append(node("h3", row.name || "配件名称待核"), badge(result.status));
+  line.append(head, node("p", [
+    row.spec || "规格待核", row.qty == null ? "数量待核" : `数量 ${row.qty} ${row.unit}`.trim(),
+    "维修单价 " + money(row.price),
+  ].join(" · ")));
+  const evidence = [["维修单原行", row.source || "来源待补"]];
+  if (result.match) {
+    line.append(node("p", `（维修价 ${money(row.price)} − 合同价 ${money(result.match.price)}）× ${row.qty} = ${money(result.excess)}`, "line-calculation"));
+    evidence.push(["匹配合同原行", result.match.source + " · " + result.match.name + " · " + result.match.spec + " · " + result.match.unit]);
+  } else {
+    evidence.push(["待核理由", result.reason]);
+    for (const item of contractEvidence(result)) {
+      evidence.push(["候选合同原行", [item.source || "来源待补", item.name || "名称待核",
+        item.spec || "规格待核", money(item.price) + " / " + (item.unit || "单位待核")].join(" · ")]);
+    }
+    if (!result.candidates.length) evidence.push(["合同依据", "暂无对应的合同条目"]);
+  }
+  evidence.push(["处置状态", followUps[i].status], ["跟进备注", followUps[i].note || "暂无备注"]);
+  line.append(fields(evidence));
+  return line;
+}
+
+function renderReview() {
+  const over = [], pending = [];
+  audits.forEach((result, i) => {
+    if (result.status === "over") over.push(reviewLine(result, i));
+    else if (isPending(result)) pending.push(reviewLine(result, i));
+  });
+  $("review-document").textContent = documentLabel;
+  $("review-amount").textContent = totalExcess === null ? "需复算" : money(totalExcess);
+  $("review-counts").textContent = `全单 ${repairs.length} 行 · 已匹配超价 ${over.length} 项 · 人工待核 ${pending.length} 项`;
+  const sections = [];
+  for (const [title, lines] of [["已匹配超价", over], ["人工待核", pending]]) {
+    if (!lines.length) continue;
+    const section = node("section", null, "review-group");
+    section.append(node("h2", title + " · " + lines.length + " 项"));
+    for (const line of lines) section.append(line);
+    sections.push(section);
+  }
+  $("review-lines").replaceChildren(...(sections.length ? sections : [node("p", "本单无异常，全部维修明细均符合合同价。", "review-empty")]));
+}
+
+const auditTitle = document.title;
+let auditScroll = 0;
+$("open-review").onclick = () => {
+  renderReview();
+  auditScroll = window.scrollY;
+  document.body.classList.add("reviewing");
+  document.title = $("review-title").textContent;
+  $("review-title").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+};
+function closeReview() {
+  document.body.classList.remove("reviewing");
+  document.title = auditTitle;
+  $("open-review").focus({ preventScroll: true });
+  window.scrollTo(0, auditScroll);
+}
+$("close-review").onclick = closeReview;
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && document.body.classList.contains("reviewing")) closeReview();
+});
+$("print-review").onclick = () => window.print();
 $("export-audit").onclick = () => {
   const rows = audits.map((result, i) => {
     const row = repairs[i];
@@ -415,7 +515,7 @@ function save(label) {
   const state = structuredClone({
     version: 1, repairRows: repairs, contractRows: catalog, sourceLabel: documentLabel,
     originals: { repair: activeOriginals.repair?.ref, contract: activeOriginals.contract?.ref },
-    photoKind, followUps, filter, selected, draft: importer.snapshot(),
+    photoKind, followUps, filter, selected, query: $("line-query").value, draft: importer.snapshot(),
   });
   const id = ++saveNumber;
   const sheet = activeOriginals.repair?.file?.name || activeOriginals.repair?.ref?.name;
@@ -499,32 +599,22 @@ const historyDialog = $("workspace-history");
 const versions = $("history-versions");
 const restoreButton = $("history-restore");
 let historyRequest = 0;
-$("open-history").onclick = async () => {
-  const request = ++historyRequest;
-  versions.disabled = false;
-  versions.replaceChildren();
-  restoreButton.disabled = true;
-  $("history-message").textContent = "正在读取历史版本…";
+const history = historyList({
+  host: historyDialog.querySelector(".history-body"), select: versions, open: restoreButton,
+  message: $("history-message"), readyText: "恢复后可接续办理，现有已保存版本仍可打开。",
+  read: async options => { await lastSave; return store.history(options); },
+});
+$("open-history").onclick = () => {
+  historyRequest++;
   historyDialog.showModal();
-  try {
-    await lastSave;
-    const entries = await store.history();
-    if (!historyDialog.open || request !== historyRequest) return;
-    for (const { revision, at, label } of entries) {
-      const option = node("option", [new Date(at).toLocaleString("zh-CN"), label || "核价进度", "版本 " + revision].join(" · "));
-      option.value = revision;
-      versions.append(option);
-    }
-    restoreButton.disabled = !entries.length;
-    $("history-message").textContent = entries.length ? "恢复后可接续办理，现有已保存版本仍可打开。" : "暂无保存版本。";
-  } catch {
-    if (historyDialog.open && request === historyRequest) $("history-message").textContent = "历史版本读取失败，请重新打开。";
-  }
+  return history.show();
 };
+historyDialog.onclose = () => { historyRequest++; history.pause(); };
 restoreButton.onclick = async () => {
   const request = ++historyRequest;
   const current = () => request === historyRequest && historyDialog.open;
   const revision = Number(versions.value);
+  history.pause();
   restoreButton.disabled = true;
   versions.disabled = true;
   $("history-message").textContent = "正在读取单据和原件…";
@@ -539,7 +629,7 @@ restoreButton.onclick = async () => {
       restoreButton.disabled = false;
     }
   } finally {
-    if (request === historyRequest) versions.disabled = false;
+    if (current()) { versions.disabled = false; history.resume(); }
   }
 };
 $("history-close").onclick = () => historyDialog.close();

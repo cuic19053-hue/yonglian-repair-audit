@@ -7,6 +7,7 @@
     <link rel="icon" href="data:," />
     <title>一单查价 · 车辆维修合同核对</title>
     <link rel="stylesheet" href="./repair.css" />
+    <link rel="stylesheet" href="./repair-review.css" />
   </head>
   <body>
     <header class="bar">
@@ -69,7 +70,10 @@
         <button type="button" id="open-history">历史版本</button>
       </div>
       <div class="summary" aria-label="维修单核价摘要">
-        <div><small>已匹配超价差额</small><b id="excess"></b></div>
+        <div class="summary-total">
+          <div><small>全单已匹配超价差额</small><b id="excess"></b></div>
+          <button id="open-review" type="button">预览异常核对单</button>
+        </div>
         <div><small>超合同价</small><b id="over-count"></b></div>
         <div><small>需人工核实</small><b id="review-count"></b></div>
         <div><small>符合合同价</small><b id="ok-count"></b></div>
@@ -81,10 +85,18 @@
             <span id="remaining"></span>
           </header>
           <p id="source"></p>
+          <div class="line-search">
+            <label for="line-query">定位明细</label>
+            <div>
+              <input type="search" id="line-query" placeholder="配件名、规格或来源行" aria-controls="items">
+              <button type="button" id="clear-query" hidden>清除搜索</button>
+            </div>
+          </div>
           <div class="filters" aria-label="筛选维修单结果">
             <button data-filter="all">全部</button
             ><button data-filter="over">超价</button
             ><button data-filter="pending">待核实</button>
+            <span id="result-count" role="status"></span>
           </div>
           <div id="items"></div>
         </section>
@@ -110,26 +122,6 @@
                 <p id="finding"></p>
                 <a href="#evidence">查看核价依据 ↓</a>
               </div>
-            </section>
-            <section id="follow-up" aria-labelledby="follow-title">
-              <div class="follow-heading">
-                <h3 id="follow-title">处置记录</h3>
-                <button type="button" id="next-open">下一条待处置</button>
-              </div>
-              <div class="follow-fields">
-                <div><label for="follow-status">处置状态</label>
-                  <select id="follow-status">
-                    <option>待处置</option>
-                    <option>待补材料</option>
-                    <option>已联系维修方</option>
-                    <option>已核实</option>
-                  </select>
-                </div>
-                <div><label for="follow-note">跟进备注</label>
-                  <textarea id="follow-note" rows="2" placeholder="填写待补凭据或核实结论"></textarea>
-                </div>
-              </div>
-              <p id="follow-hint">处置状态和备注随核价明细一起导出。</p>
             </section>
             <div class="documents" id="evidence" tabindex="-1" aria-label="维修单与合同原始依据">
               <section>
@@ -209,6 +201,26 @@
                   </button>
               </section>
             </div>
+            <section id="follow-up" aria-labelledby="follow-title">
+              <div class="follow-heading">
+                <h3 id="follow-title">处置记录</h3>
+                <button type="button" id="next-open">下一条待处置</button>
+              </div>
+              <div class="follow-fields">
+                <div><label for="follow-status">处置状态</label>
+                  <select id="follow-status">
+                    <option>待处置</option>
+                    <option>待补材料</option>
+                    <option>已联系维修方</option>
+                    <option>已核实</option>
+                  </select>
+                </div>
+                <div><label for="follow-note">跟进备注</label>
+                  <textarea id="follow-note" rows="2" placeholder="填写待补凭据或核实结论"></textarea>
+                </div>
+              </div>
+              <p id="follow-hint">处置状态和备注随核价明细一起导出。</p>
+            </section>
           </article>
           <div id="empty" hidden>
             <p>当前筛选没有维修明细。</p>
@@ -221,6 +233,22 @@
         按同一车型组、币种与计价口径核对；未确定规格、目录外及重复疑点由采购复核。
       </p>
     </main>
+    <section id="review-sheet" aria-labelledby="review-title">
+      <nav class="review-actions" aria-label="核对单预览">
+        <button type="button" id="close-review">返回核价</button>
+        <button type="button" id="print-review" class="accent">打印 / 另存 PDF</button>
+      </nav>
+      <article class="review-paper">
+        <header>
+          <h1 id="review-title" tabindex="-1">车辆维修异常核对单</h1>
+          <p id="review-document"></p>
+        </header>
+        <div class="review-total"><span>全单已匹配超价差额</span><strong id="review-amount"></strong></div>
+        <p id="review-counts"></p>
+        <p class="amount-basis">金额口径（人民币元）：按相同税费口径与计价单位核对。逐行用高于合同的单价差乘以维修数量，四舍五入到分，再合计。低价行不抵扣，人工待核行不计入。</p>
+        <div id="review-lines"></div>
+      </article>
+    </section>
     <dialog id="workspace-history" aria-labelledby="history-heading">
       <header><h2 id="history-heading">维修核价历史</h2><button id="history-close">关闭</button></header>
       <div class="history-body">

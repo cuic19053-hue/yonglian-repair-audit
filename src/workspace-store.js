@@ -140,7 +140,13 @@ export function openWorkspace(area, onStatus = () => {}) {
         type: decodeURIComponent(response.headers.get("X-File-Type")),
         lastModified: Number(response.headers.get("X-File-Modified")) });
     },
-    history() { return details("history"); },
+    history({ query, before, limit } = {}) {
+      const params = new URLSearchParams();
+      if (query) params.set("q", query);
+      if (before != null) params.set("before", before);
+      if (limit != null) params.set("limit", limit);
+      return details(params.size ? "history?" + params : "history");
+    },
     async readRevision(number) {
       if (!Number.isSafeInteger(number) || number < 1) throw Error("记录编号无效");
       return (await details("history/" + number)).state;

@@ -74,7 +74,19 @@ function getParts(sql, owner, size) {
 export async function serveWorkspace(request, route, sql, transaction) {
   const latest = () => sql("SELECT coalesce(max(revision),0) AS n FROM revisions")[0].n;
   if (request.method === "GET" && route === "history") {
-    return json(sql("SELECT revision,at,label FROM revisions ORDER BY revision DESC LIMIT 100"));
+    const params = new URL(request.url).searchParams;
+    const query = (params.get("q") ?? "").trim();
+    const before = Number(params.get("before") ?? Number.MAX_SAFE_INTEGER);
+    const limit = Number(params.get("limit") ?? 100);
+    if (query.length > 180 || !Number.isSafeInteger(before) || before < 1 ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100)
+      return json({ error: "历史查询参数无效" }, 400);
+    if (!query) return json(sql("SELECT revision,at,label FROM revisions WHERE revision < ? ORDER BY revision DESC LIMIT ?", before, limit));
+    const exact = /^#?([1-9]\d{0,14})$/.exec(query);
+    if (exact && query.startsWith("#")) return json(sql("SELECT revision,at,label FROM revisions WHERE revision=? AND revision < ?", Number(exact[1]), before));
+    return json(sql(`SELECT revision,at,label FROM revisions
+      WHERE revision < ? AND (instr(lower(label), lower(?)) > 0 OR revision = ?)
+      ORDER BY revision DESC LIMIT ?`, before, query, exact ? Number(exact[1]) : 0, limit));
   }
   if (request.method === "GET" && (route === "snapshot" || route.startsWith("history/"))) {
     const revision = route === "snapshot" ? latest() : Number(route.slice(8));

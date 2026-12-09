@@ -1,0 +1,49 @@
+#review-sheet { display: none; }
+body.reviewing > :not(#review-sheet) { display: none; }
+.reviewing #review-sheet {
+  display: block;
+  margin: 0 auto;
+  padding: 18px clamp(12px, 3vw, 30px) 36px;
+  max-width: 850px;
+  overflow-wrap: anywhere;
+}
+.review-actions { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.review-paper {
+  background: white; border: 1px solid var(--line);
+  padding: clamp(16px, 4vw, 40px); line-height: 1.5;
+}
+.review-paper header { border-top: 4px solid #214642; padding-top: 12px; }
+.review-paper h1 { font-size: clamp(24px, 3vw, 32px); }
+#review-document, .amount-basis { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.review-total {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  margin-top: 16px; border-bottom: 1px solid #879993; color: #214642; font-weight: 650;
+}
+#review-amount { font-size: 29px; font-variant-numeric: tabular-nums; }
+#review-counts { margin-top: 7px; font-size: 14px; }
+.review-group { margin-top: 20px; }
+.review-group h2 { padding-bottom: 4px; border-bottom: 2px solid #657771; font-size: 17px; }
+.review-line { padding: 11px 0; }
+.review-line + .review-line { border-top: 1px solid var(--line); }
+.review-line-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+.review-line h3 { font-size: 16px; }
+.review-line p { font-size: 14px; }
+.line-calculation { font-weight: 650; font-variant-numeric: tabular-nums; }
+.review-line dl { grid-template-columns: auto minmax(0,1fr); gap: 2px 12px; margin-bottom: 0; }
+.review-line dd { text-align: left; white-space: pre-wrap; }
+.review-empty { margin-top: 20px; padding: 12px; background: #f1f5f2; }
+
+@page { size: A4; margin: 15mm; }
+@media print {
+  :root, body { background: white; color: black; }
+  .reviewing #review-sheet { max-width: none; padding: 0; }
+  .review-actions { display: none; }
+  .review-paper { padding: 0; border: 0; font-size: 10pt; }
+  .review-paper header { padding-top: 6pt; }
+  .review-paper h1 { font-size: 20pt; }
+  .review-group, .review-total { margin-top: 9pt; }
+  .review-group h2 { break-after: avoid; }
+  .review-line { break-inside: avoid; padding: 7pt 0; }
+  .review-line p, .review-line dl, .amount-basis { font-size: 9pt; }
+  .review-line .flag { color: black; background: transparent; border: 1px solid #888; }
+}

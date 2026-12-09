@@ -212,3 +212,21 @@ test("a failed multichunk snapshot leaves the previous revision intact and can b
   assert.deepEqual(await json(post(request, next)), { revision: 2 });
   assert.deepEqual(await json(request("snapshot")), { revision: 2, state: next.state });
 });
+
+test("history searches all revisions and pages by a stable exclusive cursor", async t => {
+  const { request } = await workspace(t);
+  for (let base = 0; base < 104; base++) {
+    await json(post(request, edit(base, base % 2 ? "登记核对" : "CSV 原件_100%", { sequence: base })));
+  }
+  assert.equal((await json(request("history"))).length, 100);
+  const first = await json(request("history?q=csv&limit=2"));
+  assert.deepEqual(first.map(row => row.revision), [103, 101]);
+  await json(post(request, edit(104, "CSV 新文件", { sequence: 104 })));
+  const next = await json(request("history?q=csv&before=101&limit=2"));
+  assert.deepEqual(next.map(row => row.revision), [99, 97]);
+  assert.deepEqual((await json(request("history?q=%231"))).map(row => row.revision), [1]);
+  assert.equal((await json(request("history?q=_100%25"))).length, 52);
+  assert.deepEqual(await json(request("history?q=%25", { token: bob })), []);
+  await json(request("history?limit=-1"), 400);
+  await json(request("history?before=x"), 400);
+});

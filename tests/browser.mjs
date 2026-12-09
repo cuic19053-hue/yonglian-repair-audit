@@ -619,3 +619,115 @@ test("A refresh during local OCR can resume from the saved photo without uploadi
   assert.deepEqual(await originalBytes(page.locator('[data-slot="repair"]').getByText("下载原件")), png);
   assert.equal(uploads, 1);
 });
+
+async function importReviewTables(page, repairLines, contractLines) {
+  await page.locator("#repair-import").click();
+  for (const [slot, name, rows] of [
+    ["repair", "报价.csv", ["配件名称,规格,单位,数量,维修单价", ...repairLines]],
+    ["contract", "协议.csv", ["配件名称,规格,单位,合同单价", ...contractLines]],
+  ]) {
+    await page.locator("#" + slot + "-file").setInputFiles({
+      name, mimeType: "text/csv", buffer: Buffer.from(rows.join("\r\n")),
+    });
+  }
+  await page.locator("#repair-import-apply").click();
+  await page.locator("#repair-import-dialog").waitFor({ state: "hidden" });
+}
+
+test("SS02 procurement search intersects status and physical source rows; report covers the full order", async t => {
+  const page = await openHome(t, home, { width: 375, height: 812 });
+  await importReviewTables(page, [
+    "", "发电机,AX-12,台,1.5,164.99", "滤芯,DF-20,只,1,700", "滤筒,B-4,只,2,55", "雨刷,W-2,套,1,8",
+  ], ["滤筒,B-4,只,66", "滤芯,DF-10,只,95", "发电机,AX-12,台,149.44"]);
+  const search = page.getByLabel("定位明细");
+  const note = "请核对税费口径\n按原报价回复 <维修方>";
+  await page.locator("#follow-note").fill(note);
+  await page.locator("#follow-status").selectOption("已核实");
+  await search.fill("报价.csv 第 ３ 行");
+  assert.deepEqual(await page.locator("#items strong").allTextContents(), ["发电机"]);
+  await search.fill("ax-12");
+  assert.equal(await page.locator("#result-count").textContent(), "1 / 4 行");
+  await page.locator('[data-filter="pending"]').click();
+  assert.ok(await page.locator("#empty").isVisible());
+  assert.equal(await page.locator("#excess").innerText(), "¥23.33");
+  await page.locator("#clear-query").click();
+  assert.deepEqual(await page.locator("#items strong").allTextContents(), ["滤芯", "雨刷"]);
+  await search.fill("协议.csv 第3行");
+  assert.equal(await page.locator("#detail-title").innerText(), "滤芯");
+  assert.match(await page.locator("#contract-row").innerText(), /DF-10/);
+  await page.locator("#follow-note").fill("请补 DF-20 对应合同页");
+  await search.fill("雨刷");
+  await saved(page);
+  await page.reload();
+  await page.locator("main:not([inert])").waitFor();
+  assert.equal(await search.inputValue(), "雨刷");
+  assert.equal(await page.locator("#detail-title").innerText(), "雨刷");
+  await page.getByRole("button", { name: "预览异常核对单" }).click();
+  const report = page.locator("#review-sheet");
+  const groups = report.locator(".review-group");
+  assert.equal(await report.locator("#review-amount").innerText(), "¥23.33");
+  assert.equal(await groups.count(), 2);
+  assert.deepEqual(await groups.first().locator("h3").allTextContents(), ["发电机"]);
+  assert.deepEqual(await groups.last().locator("h3").allTextContents(), ["滤芯", "雨刷"]);
+  const over = groups.first().locator(".review-line");
+  assert.match(await over.innerText(), /164\.99.*149\.44.*1\.5.*23\.33/);
+  assert.match(await over.innerText(), /报价.csv 第3行/);
+  assert.match(await over.innerText(), /协议.csv 第4行/);
+  assert.match(await over.innerText(), /已核实/);
+  assert.equal(await over.locator("dd").last().textContent(), note);
+  assert.match(await groups.last().innerText(), /规格或单位不同/);
+  assert.match(await groups.last().innerText(), /候选合同原行[\s\S]+协议.csv 第3行/);
+  assert.match(await groups.last().innerText(), /请补 DF-20 对应合同页/);
+  assert.match(await groups.last().innerText(), /合同中找不到该配件名称或明确别名/);
+  assert.match(await report.locator(".amount-basis").innerText(), /四舍五入到分.*人工待核行不计入/);
+  await checkMobile(page);
+
+  // Exercise the UI action separately from Chromium's PDF compositor.
+  await page.evaluate(() => { window.print = () => { window.printInvoked = true; }; });
+  await page.locator("#print-review").click();
+  assert.ok(await page.evaluate(() => window.printInvoked));
+  await page.emulateMedia({ media: "print" });
+  assert.ok(await report.isVisible() && await page.locator("main").isHidden());
+  assert.ok(await page.locator("#print-review").isHidden());
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  assert.equal(pdf.subarray(0, 5).toString(), "%PDF-");
+  await page.emulateMedia({ media: "screen" });
+  await page.keyboard.press("Escape");
+  assert.ok(await report.isHidden());
+  assert.equal(await search.inputValue(), "雨刷");
+  assert.equal((await auditCsv(page)).length, 4);
+});
+
+test("SS02 procurement sheet handles zero exceptions and pending-only orders", async t => {
+  const page = await openHome(t);
+  for (const [spec, expected] of [["A1", 0], ["B2", 1]]) {
+    await importReviewTables(page, [`滤芯,${spec},只,1,15`], ["滤芯,A1,只,15"]);
+    await page.locator("#open-review").click();
+    assert.equal(await page.locator("#review-amount").innerText(), "¥0.00");
+    assert.equal(await page.locator(".review-line").count(), expected);
+    if (expected) {
+      assert.match(await page.locator(".review-group h2").innerText(), /人工待核/);
+      assert.equal(await page.locator(".review-empty").count(), 0);
+    } else {
+      assert.match(await page.locator(".review-empty").innerText(), /本单无异常/);
+      assert.match(await page.locator("#review-counts").innerText(), /人工待核 0 项/);
+    }
+    await page.locator("#close-review").click();
+  }
+});
+
+test("SS02 procurement print layout paginates a long statement through its final source row", async t => {
+  const page = await openHome(t);
+  const parts = Array.from({ length: 32 }, (_, i) => "核对件" + (i + 1));
+  await importReviewTables(page, parts.map(name => name + ",X,套,3,11.11"),
+    parts.map(name => name + ",X,套,10.00"));
+  await page.locator("#open-review").click();
+  await page.emulateMedia({ media: "print" });
+  assert.equal(await page.locator("#review-amount").innerText(), "¥106.56");
+  const lines = page.locator(".review-line");
+  assert.equal(await lines.count(), 32);
+  assert.match(await lines.last().innerText(), /报价.csv 第33行/);
+  const pdf = await page.pdf({ preferCSSPageSize: true });
+  const pages = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g) || [];
+  assert.ok(pages.length > 1, "All 32 lines must flow onto successive PDF pages");
+});
