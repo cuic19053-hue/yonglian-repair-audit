@@ -13,8 +13,8 @@ const labels = {
 };
 const money = (value) =>
   typeof value === "number" && Number.isFinite(value)
-    ? "¥" +
-      value.toLocaleString("zh-CN", {
+    ? (value < 0 ? "−¥" : "¥") +
+      Math.abs(value).toLocaleString("zh-CN", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })
@@ -40,6 +40,7 @@ function fields(pairs) {
 let repairs = [],
   catalog = [],
   audits = [],
+  followUps = [],
   selected = -1,
   filter = "all",
   photoUrl = null;
@@ -51,6 +52,29 @@ function showRow() {
   $("detail-title").textContent = row ? row.name || "未读出配件名" : "配件核对";
   $("detail-state").replaceChildren(...(result ? [badge(result.status)] : []));
   if (!row) return;
+  $("part-meta").textContent = [`明细 ${selected + 1} / ${repairs.length}`, row.spec || "规格待核",
+    row.qty == null ? "数量待核" : `${row.qty} ${row.unit}`.trim()].join(" · ");
+  $("quoted-price").textContent = money(row.price);
+  $("agreed-price").textContent = money(result.match?.price);
+  $("unit-delta").textContent = result.match ? money(result.unitDelta) : "—";
+  $("line-excess").textContent = result.match ? money(result.excess) : "—";
+  document.querySelector(".comparison").dataset.status = result.status;
+  $("finding").textContent = result.reason;
+  const formula = $("formula");
+  formula.hidden = !result.match;
+  if (result.match) {
+    formula.textContent = result.unitDelta < 0
+      ? `每${row.unit}低于合同价 ${money(-result.unitDelta)}，本行超价差额为 ${money(result.excess)}`
+      : `（${money(row.price)} − ${money(result.match.price)}）× ${row.qty} = ${money(result.excess)}`;
+  } else {
+    formula.textContent = "";
+  }
+  const record = followUps[selected];
+  document.querySelector(".follow-fields").hidden = !record;
+  $("follow-status").value = record?.status ?? "待处置";
+  $("follow-note").value = record?.note ?? "";
+  $("follow-hint").textContent = record ? "换单或刷新前，可导出本单处置记录。" : "本行符合合同价，无需处置。";
+  $("contract-heading").textContent = !result.match && result.candidates?.length ? "候选合同条目 · 待核" : "合同价目依据";
   $("repair-row").replaceChildren(
     node("p", row.name, "doc-name"),
     fields([
@@ -92,51 +116,130 @@ function showRow() {
     );
     $("contract-row").append(section);
   }
-  $("finding-title").textContent = labels[result.status];
-  $("finding").textContent = result.reason;
-  $("finding").parentElement.dataset.status = result.status;
-  $("formula").textContent =
-    result.status === "over"
-      ? `（${money(row.price)} − ${money(result.match.price)}）× ${row.qty} = ${money(result.excess)}`
-      : "";
 }
+
+function inFilter(i) {
+  return filter === "all" || (filter === "over" ? audits[i].status === "over" : isPending(audits[i]));
+}
+
+function isOpen(record) {
+  return record != null && record.status !== "已核实";
+}
+
+function nextOpen() {
+  for (let step = 1; step < followUps.length; step++) {
+    const i = (selected + step) % followUps.length;
+    if (isOpen(followUps[i])) return i;
+  }
+  return -1;
+}
+
+function updateQueue() {
+  const count = followUps.filter(isOpen).length;
+  $("remaining").textContent = `本单待处置 ${count} 项`;
+  const next = $("next-open");
+  next.disabled = nextOpen() < 0;
+  next.textContent = !count ? "已无待处置项" : next.disabled ? "仅本行待处置" : "下一条待处置";
+}
+
+function itemButton(i) {
+  return $("items").querySelector(`[data-row="${i}"]`);
+}
+
+function updateListRecord(button, record) {
+  const status = button.querySelector(".item-status");
+  status.textContent = record?.status ?? "无需处置";
+  status.dataset.closed = String(record?.status === "已核实");
+  const note = button.querySelector(".item-note");
+  note.textContent = record?.note ?? "";
+  note.hidden = !note.textContent.trim();
+}
+
+function selectRow(i) {
+  itemButton(selected)?.setAttribute("aria-pressed", "false");
+  selected = i;
+  if (!inFilter(i)) {
+    filter = "all";
+    drawList();
+  } else {
+    itemButton(i)?.setAttribute("aria-pressed", "true");
+    showRow();
+    updateQueue();
+  }
+  const mobile = matchMedia("(max-width: 760px)").matches;
+  const priceBox = $("quoted-price").getBoundingClientRect();
+  if (mobile) $("detail-title").focus({ preventScroll: true });
+  if (mobile || priceBox.top < 0 || priceBox.bottom > window.innerHeight)
+    document.querySelector(".proof").scrollIntoView({ block: "start" });
+}
+
 function drawList() {
   const fragment = document.createDocumentFragment();
-  const visible = [];
-  audits.forEach((result, i) => {
-    if (
-      filter === "all" ||
-      (filter === "over" && result.status === "over") ||
-      (filter === "pending" && isPending(result))
-    )
-      visible.push(i);
-  });
-  if (!visible.includes(selected)) selected = visible[0] ?? -1;
-  for (const i of visible) {
-    const row = repairs[i],
-      b = node("button", null, "item");
-    b.setAttribute("aria-pressed", String(i === selected));
+  let first = -1;
+  repairs.forEach((row, i) => {
+    if (!inFilter(i)) return;
+    if (first === -1) first = i;
+    const button = node("button", null, "item");
+    button.dataset.row = i;
+    const heading = node("span", null, "item-heading");
+    heading.append(node("strong", row.name || "待核配件"), badge(audits[i].status));
     const sub = node("small");
-    sub.append(node("span", row.spec || "规格待核"), badge(audits[i].status));
-    b.append(node("span", row.name || "待核配件"), sub);
-    b.onclick = () => {
-      selected = i;
-      drawList();
-    };
-    fragment.append(b);
-  }
-  if (!visible.length)
-    fragment.append(node("p", "没有符合筛选条件的明细。", "doc-note"));
+    sub.append(node("span", row.spec || "规格待核"), node("span", null, "item-status"));
+    button.append(heading, sub, node("span", null, "item-note"));
+    updateListRecord(button, followUps[i]);
+    button.onclick = () => selectRow(i);
+    fragment.append(button);
+  });
+  if (selected < 0 || !inFilter(selected)) selected = first;
+  if (first < 0) fragment.append(node("p", "当前筛选为 0 项", "doc-note list-empty"));
   $("items").replaceChildren(fragment);
+  for (const button of $("items").querySelectorAll(".item"))
+    button.setAttribute("aria-pressed", String(Number(button.dataset.row) === selected));
   for (const b of document.querySelectorAll("[data-filter]"))
     b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+  if (selected < 0) {
+    $("part-meta").textContent = "";
+    $("back-to-items").hidden = true;
+  } else {
+    $("back-to-items").hidden = false;
+  }
   showRow();
+  updateQueue();
 }
+
+$("follow-status").onchange = (event) => {
+  const record = followUps[selected];
+  if (!record) return;
+  record.status = event.target.value;
+  updateListRecord(itemButton(selected), record);
+  updateQueue();
+};
+$("follow-note").oninput = (event) => {
+  const record = followUps[selected];
+  if (!record) return;
+  record.note = event.target.value;
+  updateListRecord(itemButton(selected), record);
+};
+$("next-open").onclick = () => {
+  const next = nextOpen();
+  if (next >= 0) selectRow(next);
+};
+$("clear-filter").onclick = () => {
+  filter = "all";
+  drawList();
+  itemButton(selected)?.focus();
+};
+$("back-to-items").onclick = () => {
+  itemButton(selected)?.focus({ preventScroll: true });
+  itemButton(selected)?.scrollIntoView({ block: "center" });
+};
 function load({ repairRows, contractRows, sourceLabel, photoUrl: photo }) {
   const checked = auditRepair(repairRows, contractRows);
   repairs = repairRows;
   catalog = contractRows;
   audits = checked;
+  // The import order is stable within a document, including duplicate part names.
+  followUps = checked.map(result => result.status === "ok" ? null : { status: "待处置", note: "" });
   photoUrl = photo || null;
   selected = audits.findIndex((item) => item.status === "over");
   filter = "all";
@@ -208,14 +311,35 @@ $("photo-frame").onclick = () => {
       width: box.w * 100 + "%",
       height: box.h * 100 + "%",
     });
+  const viewport = document.querySelector(".photo-viewport");
+  viewport.classList.remove("zoomed");
+  $("photo-zoom").setAttribute("aria-pressed", "false");
+  $("photo-zoom").textContent = "放大原图";
   $("photo-detail").showModal();
+  viewport.scrollTo(0, 0);
+};
+$("photo-zoom").onclick = () => {
+  const viewport = document.querySelector(".photo-viewport");
+  const zoomed = viewport.classList.toggle("zoomed");
+  $("photo-zoom").setAttribute("aria-pressed", String(zoomed));
+  $("photo-zoom").textContent = zoomed ? "适应宽度" : "放大原图";
+  const box = repairs[selected]?.bbox;
+  if (zoomed && box) {
+    const sheet = viewport.querySelector(".large-sheet");
+    viewport.scrollTo(
+      (box.x + box.w / 2) * sheet.offsetWidth - viewport.clientWidth / 2,
+      (box.y + box.h / 2) * sheet.offsetHeight - viewport.clientHeight / 2,
+    );
+  } else viewport.scrollTo(0, 0);
 };
 $("close-photo").onclick = () => $("photo-detail").close();
+$("photo-detail").onclose = () => $("large-photo").removeAttribute("src");
 $("export-audit").onclick = () => {
   const rows = audits.map((result, i) => {
     const row = repairs[i];
     return {
       核对结果: labels[result.status],
+      处置状态: followUps[i]?.status ?? "无需处置", 处置备注: followUps[i]?.note ?? "",
       配件名称: row.name, 规格: row.spec, 单位: row.unit, 数量: row.qty,
       维修单价: row.price, 匹配合同单价: result.match?.price ?? "",
       已匹配超价差额: result.excess ?? "", 依据: result.reason,

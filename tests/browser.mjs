@@ -218,3 +218,120 @@ test("Invalid photos and contracts block application and allow replacement", asy
     assert.ok(await apply.isEnabled(), "Recovered after " + name);
   }
 });
+
+test("Follow-up records survive navigation and export alongside the original audit", async (t) => {
+  const page = await openHome(t);
+  const status = page.getByLabel("处置状态", { exact: true });
+  const note = page.getByLabel("跟进备注", { exact: true });
+  const next = page.locator("#next-open");
+  const comparison = page.locator(".prices dd");
+  assert.deepEqual(await comparison.allTextContents(), ["¥520.00", "¥480.00", "¥40.00", "¥80.00"]);
+  await page.locator('[data-filter="over"]').click();
+  const memo = '已联系维修方，要求提供"含税报价"。\n周五回访。';
+  await status.selectOption("已联系维修方");
+  await note.fill(memo);
+  const battery = page.locator('.item[data-row="0"]');
+  assert.equal(await battery.locator(".item-status").innerText(), "已联系维修方");
+  assert.equal(await battery.locator(".item-note").textContent(), memo);
+  await status.selectOption("已核实");
+  await next.click();
+  assert.equal(await page.locator("#detail-title").innerText(), "空气滤芯");
+  assert.equal(await page.locator('[data-filter="all"]').getAttribute("aria-pressed"), "true");
+  assert.deepEqual(await comparison.allTextContents(), ["¥150.00", "待核", "—", "—"]);
+  assert.match(await page.locator("#contract-row").innerText(), /AF-10/);
+  assert.ok(await page.locator("#formula").isHidden());
+  await status.selectOption("待补材料");
+  await note.fill("请补 AF-20 对应的合同页");
+  await next.click();
+  assert.equal(await page.locator("#detail-title").innerText(), "雨刷连杆");
+  assert.match(await page.locator("#contract-row").innerText(), /没有可用于本行比价的合同条目/);
+  await status.selectOption("已核实");
+  await next.click();
+  assert.equal(await note.inputValue(), "请补 AF-20 对应的合同页");
+  assert.ok(await next.isDisabled());
+  await status.selectOption("已核实");
+  assert.equal(await page.locator("#remaining").innerText(), "本单待处置 0 项");
+  await battery.click();
+  assert.equal(await status.inputValue(), "已核实");
+  assert.equal(await note.inputValue(), memo);
+  assert.equal(await page.locator("#excess").innerText(), "¥80.00");
+  const records = await auditCsv(page);
+  assert.deepEqual(records.map(r => r.处置状态), ["已核实", "已核实", "已核实", "无需处置"]);
+  assert.deepEqual(records.map(r => r.处置备注), [memo, "请补 AF-20 对应的合同页", "", ""]);
+  assert.deepEqual(records.map(r => r.核对结果), ["超合同价", "规格待核", "目录外", "符合合同价"]);
+  assert.deepEqual(records.map(r => r.已匹配超价差额), ["80", "", "", "0"]);
+
+  await status.selectOption("待处置");
+  assert.equal(await page.locator("#remaining").innerText(), "本单待处置 1 项");
+  await page.locator("#sample").click();
+  assert.equal(await note.inputValue(), "");
+  assert.equal(await page.locator("#remaining").innerText(), "本单待处置 3 项");
+});
+
+test("Duplicate rows have distinct records and a new import starts a fresh document", async (t) => {
+  const page = await openHome(t);
+  const importTable = async (firstQty, secondQty) => {
+    await page.locator("#repair-import").click();
+    await page.locator("#repair-file").setInputFiles({
+      name: "维修报价.csv", mimeType: "text/csv",
+      buffer: Buffer.from([
+        "配件名称,规格,单位,数量,维修单价",
+        "空气滤芯,AF-10,只," + firstQty + ",130",
+        "空气滤芯,AF-10,只," + secondQty + ",130",
+        "车辆启动蓄电池,12V 60Ah,块,1,400",
+      ].join("\r\n")),
+    });
+    await page.locator('[data-sample="contract"]').click();
+    await page.locator("#repair-import-apply").click();
+    await page.locator("#repair-import-dialog").waitFor({ state: "hidden" });
+  };
+  await importTable(1, 2);
+  await page.locator("#follow-status").selectOption("待补材料");
+  await page.locator("#follow-note").fill("第一行等签收单");
+  await page.locator('[data-row="1"]').click();
+  assert.equal(await page.locator("#follow-note").inputValue(), "");
+  await page.locator("#follow-status").selectOption("已联系维修方");
+  await page.locator("#follow-note").fill("第二行等工单");
+  assert.deepEqual((await auditCsv(page)).map(r => r.处置备注), ["第一行等签收单", "第二行等工单", ""]);
+
+  await page.locator('[data-filter="over"]').click();
+  assert.ok(await page.locator("#empty").isVisible());
+  assert.ok(await page.locator("#detail").isHidden());
+  await page.locator("#clear-filter").click();
+  assert.equal(await page.locator("#follow-note").inputValue(), "第一行等签收单");
+  await page.locator('[data-row="2"]').click();
+  assert.equal(await page.locator("#unit-delta").innerText(), "−¥80.00");
+  assert.equal(await page.locator("#line-excess").innerText(), "¥0.00");
+  assert.ok(await page.locator("#follow-note").isHidden());
+  assert.ok(await page.locator("#repair-image").isHidden());
+  await page.locator("#repair-import").click();
+  await page.locator('[data-sample="repair"]').click();
+  await page.locator("#repair-import-dialog [data-close]").click();
+  assert.equal((await auditCsv(page))[1].处置备注, "第二行等工单");
+  await importTable(2, 1);  // Same filename, repeated part names and swapped row quantities.
+  const reset = await auditCsv(page);
+  assert.deepEqual(reset.map(r => r.处置状态), ["待处置", "待处置", "无需处置"]);
+  assert.deepEqual(reset.map(r => r.处置备注), ["", "", ""]);
+  assert.deepEqual(reset.map(r => r.核对结果), ["待复核", "待复核", "符合合同价"]);
+});
+
+test("Phone users can inspect the highlighted original and return to the selected line", async (t) => {
+  const page = await openHome(t, home, { width: 375, height: 812 });
+  await page.locator('[data-row="1"]').click();
+  assert.ok(await page.locator("#detail-title").evaluate(el => el === document.activeElement));
+  const top = await page.locator(".proof").boundingBox();
+  assert.ok(top.y >= 0 && top.y < 32, "Selection brings the comparison into view");
+  await page.getByRole("link", { name: "查看核价依据" }).click();
+  await page.locator("#photo-frame").click();
+  const zoom = page.locator("#photo-zoom");
+  await zoom.click();
+  assert.equal(await zoom.getAttribute("aria-pressed"), "true");
+  assert.ok(await page.locator("#large-mark").isVisible());
+  assert.ok(await page.locator(".photo-viewport").evaluate(el => el.scrollWidth > el.clientWidth));
+  await zoom.click();
+  assert.ok(await page.locator(".photo-viewport").evaluate(el => el.scrollWidth === el.clientWidth));
+  await page.locator("#close-photo").click();
+  await page.locator("#back-to-items").click();
+  assert.ok(await page.locator('[data-row="1"]').evaluate(el => el === document.activeElement));
+  await checkMobile(page);
+});

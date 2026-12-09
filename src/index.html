@@ -71,8 +71,9 @@
         <section class="list">
           <header>
             <h2>维修明细</h2>
-            <span id="source"></span>
+            <span id="remaining"></span>
           </header>
+          <p id="source"></p>
           <div class="filters" aria-label="筛选维修单结果">
             <button data-filter="all">全部</button
             ><button data-filter="over">超价</button
@@ -82,11 +83,48 @@
         </section>
         <section class="proof" aria-label="维修单与合同证据">
           <header>
-            <h2 id="detail-title">配件核对</h2>
+            <div class="selected-part">
+              <p id="part-meta"></p>
+              <h2 id="detail-title" tabindex="-1">配件核对</h2>
+            </div>
             <span id="detail-state"></span>
+            <button id="back-to-items" type="button">返回明细</button>
           </header>
           <article id="detail">
-            <div class="documents">
+            <section class="comparison" aria-label="本行核价">
+              <dl class="prices">
+                <div><dt>维修单价</dt><dd id="quoted-price"></dd></div>
+                <div><dt>匹配合同单价</dt><dd id="agreed-price"></dd></div>
+                <div><dt>单价差</dt><dd id="unit-delta"></dd></div>
+                <div><dt>本行超价差额</dt><dd id="line-excess"></dd></div>
+              </dl>
+              <strong id="formula"></strong>
+              <div class="finding-line">
+                <p id="finding"></p>
+                <a href="#evidence">查看核价依据 ↓</a>
+              </div>
+            </section>
+            <section id="follow-up" aria-labelledby="follow-title">
+              <div class="follow-heading">
+                <h3 id="follow-title">处置记录</h3>
+                <button type="button" id="next-open">下一条待处置</button>
+              </div>
+              <div class="follow-fields">
+                <div><label for="follow-status">处置状态</label>
+                  <select id="follow-status">
+                    <option>待处置</option>
+                    <option>待补材料</option>
+                    <option>已联系维修方</option>
+                    <option>已核实</option>
+                  </select>
+                </div>
+                <div><label for="follow-note">跟进备注</label>
+                  <textarea id="follow-note" rows="2" placeholder="填写待补凭据或核实结论"></textarea>
+                </div>
+              </div>
+              <p id="follow-hint">换单或刷新前，可导出本单处置记录。</p>
+            </section>
+            <div class="documents" id="evidence" tabindex="-1" aria-label="维修单与合同原始依据">
               <section>
                 <div class="sheet-title">
                   <i aria-hidden="true"><svg
@@ -111,18 +149,6 @@
                   <h3>维修单原行</h3>
                 </div>
                 <div id="repair-row"></div>
-                <div id="repair-image" hidden>
-                  <button
-                    id="photo-frame"
-                    title="放大凭据原图，查看当前行"
-                    aria-label="放大维修单原图"
-                  >
-                    <img id="photo" alt="当前维修报价凭据" /><span
-                      id="photo-mark"
-                      hidden
-                    ></span>
-                  </button>
-                </div>
               </section>
               <section>
                 <div class="sheet-title">
@@ -142,7 +168,7 @@
   <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" />
   <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" />
 </svg></i>
-                  <h3>合同价目依据</h3>
+                  <h3 id="contract-heading">合同价目依据</h3>
                 </div>
                 <div id="contract-row"></div>
                 <button id="show-contract" class="text-button">
@@ -162,14 +188,25 @@
 </svg></i>
                 </button>
               </section>
-            </div>
-            <div class="finding">
-              <h3 id="finding-title"></h3>
-              <p id="finding"></p>
-              <strong id="formula"></strong>
+              <section id="repair-image" hidden>
+                <h3>维修单原图</h3>
+                  <button
+                    id="photo-frame"
+                    title="放大凭据原图，查看当前行"
+                    aria-label="放大维修单原图"
+                  >
+                    <img id="photo" alt="当前维修报价凭据" /><span
+                      id="photo-mark"
+                      hidden
+                    ></span>
+                  </button>
+              </section>
             </div>
           </article>
-          <p id="empty" hidden>此筛选下没有维修项目。</p>
+          <div id="empty" hidden>
+            <p>当前筛选没有维修明细。</p>
+            <button id="clear-filter">查看全部明细</button>
+          </div>
         </section>
       </div>
       <p class="foot">
@@ -186,13 +223,17 @@
     <dialog id="photo-detail" aria-labelledby="photo-title">
       <header>
         <h2 id="photo-title">维修单凭据</h2>
-        <button id="close-photo">关闭</button>
+        <div class="photo-tools">
+          <button id="photo-zoom" aria-pressed="false">放大原图</button>
+          <button id="close-photo">关闭</button>
+        </div>
       </header>
-      <div class="large-sheet">
+      <div class="photo-viewport" tabindex="0" aria-label="维修单原图"><div class="large-sheet">
         <img id="large-photo" alt="维修单凭据全图" /><span
           id="large-mark"
           hidden
         ></span>
+      </div>
       </div>
       <a id="sample-download" download="模拟维修报价单.png"
         >下载模拟维修单 PNG</a
