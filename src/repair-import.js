@@ -164,7 +164,7 @@ function emptyRow(source) {
   return { name: "", spec: "", unit: "", qty: "", price: "", source };
 }
 
-function photoDraft(words, name) {
+function photoDraft(words, name, engine) {
   const lines = wordLines(words);
   const firstHeader = lines.findIndex((line) => headerAnchors(line));
   const rows = [];
@@ -177,7 +177,7 @@ function photoDraft(words, name) {
     }
     const prefix = line.slice(0, 4).map((word) => word.text).join("");
     if (/^(?:小计|合计|总计|金额合计|价税合计|备注|签字|签名)/.test(prefix)) continue;
-    const row = emptyRow(name + " · 照片第 " + (rows.length + 1) + " 行");
+    const row = emptyRow(name);
     if (anchors) {
       for (const word of line) {
         for (const match of word.text.matchAll(/\S+/gu)) {
@@ -195,9 +195,10 @@ function photoDraft(words, name) {
     }
     const x = Math.min(...line.map((word) => word.x));
     const y = Math.min(...line.map((word) => word.y));
-    row.bbox = {
-      x, y, w: Math.max(...line.map((word) => word.x + word.w)) - x,
-      h: Math.max(...line.map((word) => word.y + word.h)) - y,
+    row.ocr = {
+      engine, line: rows.length + 1, values: Object.fromEntries(columns.map(([key]) => [key, row[key]])),
+      bbox: { x, y, w: Math.max(...line.map(word => word.x + word.w)) - x,
+        h: Math.max(...line.map(word => word.y + word.h)) - y },
     };
     rows.push(row);
   }
@@ -239,12 +240,29 @@ function numericCell(value, money) {
   return /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(text) ? text.replaceAll(",", "") : text;
 }
 
-function normalizedDraft(row) {
+// Classify the values being applied, including edits restored to their OCR value.
+function photoProvenance(row) {
+  const original = row.ocr?.values;
+  if (!original) return { kind: "manual", label: "手工录入" };
+  const edits = columns.filter(([key]) => row[key] !== original[key]);
+  if (!edits.length) return { kind: "original", label: "原图OCR" };
+  const retained = columns.some(([key]) => original[key].trim() && original[key].trim() === row[key].trim());
+  if (!retained) return { kind: "manual", label: "手工录入" };
+  const changes = edits.map(([key, label]) => (original[key].trim() ? "修改" : "补录") + label);
+  return { kind: "edited", label: "原图OCR + 人工校订（" + changes.join("、") + "）" };
+}
+
+function normalizedDraft(row, index) {
   const cells = [row.name, row.spec, row.unit, numericCell(row.qty, false), numericCell(row.price, true)];
   const [item] = parseRepairTable([repairHeaders, cells], row.source);
   if (!item?.name || item.qty === null || item.price === null) return null;
-  item.source = row.source;
-  if (row.bbox) item.bbox = row.bbox;
+  const provenance = photoProvenance(row);
+  if (provenance.kind === "manual") {
+    item.source = `${row.source} · 手工录入 · 草稿第 ${index + 1} 行`;
+  } else {
+    item.source = `${row.source} · ${provenance.label} · ${row.ocr.engine} · 照片第 ${row.ocr.line} 行`;
+    item.bbox = row.ocr.bbox;
+  }
   return item;
 }
 
@@ -292,10 +310,22 @@ export function createRepairImport({ onApply }) {
   const views = {};
   let applying = false;
 
+  function slotOrigin(slot) {
+    if (!slot.photoUrl || !slot.rows) return slot.origin;
+    if (!slot.rows.length) return "本地照片";
+    const totals = { original: 0, edited: 0, manual: 0 };
+    for (const row of slot.rows) totals[photoProvenance(row).kind]++;
+    if (totals.manual === slot.rows.length) return "本地照片 · 手工录入";
+    const counts = [
+      ["识别原值", totals.original], ["人工校订", totals.edited], ["手工录入", totals.manual],
+    ].filter(([, count]) => count > 0);
+    return "本地照片 · " + ocrSource + " · " + counts.map(([label, count]) => label + " " + count + " 行").join("、");
+  }
+
   function sourceLabel() {
     return Object.entries(files).map(([key, { title }]) => {
       const slot = slots[key];
-      return title + "：" + slot.origin + (slot.name ? "「" + slot.name + "」" : "");
+      return title + "：" + slotOrigin(slot) + (slot.name ? "「" + slot.name + "」" : "");
     }).join(" · ");
   }
 
@@ -303,13 +333,13 @@ export function createRepairImport({ onApply }) {
     let ready = true;
     for (const [key, view] of Object.entries(views)) {
       const slot = slots[key];
-      view.note.textContent = slot ? [slot.origin, slot.name, slot.message].filter(Boolean).join(" · ") : "尚未选择";
+      view.note.textContent = slot ? [slotOrigin(slot), slot.name, slot.message].filter(Boolean).join(" · ") : "尚未选择";
       view.note.classList.toggle("rimp-error", Boolean(slot?.error));
       if (!slot?.rows?.length) ready = false;
     }
     const repair = slots.repair;
     const needsReview = Boolean(repair?.photoUrl && repair.rows);
-    const bad = needsReview ? repair.rows.findIndex((row) => !normalizedDraft(row)) : -1;
+    const bad = needsReview ? repair.rows.findIndex((row, index) => !normalizedDraft(row, index)) : -1;
     reviewed.disabled = !needsReview || !repair.rows.length || bad >= 0;
     let message = "请选择维修单和合同价目表，也可分别使用示例。";
     if (needsReview && !repair.rows.length) message = "请添加维修明细。";
@@ -347,7 +377,8 @@ export function createRepairImport({ onApply }) {
       const group = el("fieldset");
       group.dataset.draftRow = "";
       group.append(el("legend", "第 " + (index + 1) + " 行"));
-      group.addEventListener("focusin", () => highlight(row.bbox));
+      const showPosition = () => highlight(photoProvenance(row).kind === "manual" ? null : row.ocr.bbox);
+      group.addEventListener("focusin", showPosition);
       for (const [key, label] of columns) {
         const field = el("label", label);
         const input = el("input");
@@ -357,6 +388,7 @@ export function createRepairImport({ onApply }) {
         input.value = row[key];
         input.addEventListener("input", () => {
           row[key] = input.value;
+          showPosition();
           reviewed.checked = false;
           refresh();
         });
@@ -365,6 +397,7 @@ export function createRepairImport({ onApply }) {
       }
       const remove = button("删除", () => {
         slot.rows.splice(index, 1);
+        if (!slot.rows.some(item => item.ocr)) slot.message = "请对照照片填写明细。";
         reviewed.checked = false;
         renderEditor(Math.min(index, slot.rows.length - 1));
         refresh();
@@ -390,7 +423,7 @@ export function createRepairImport({ onApply }) {
 
   function manualDraft(slot, reason) {
     if (slots.repair !== slot) return;
-    slot.rows = [emptyRow(slot.name + " · 手工录入")];
+    slot.rows = [emptyRow(slot.name)];
     slot.origin = "本地照片 · 手工录入";
     slot.message = reason + "请对照照片填写明细。";
     slot.controller.abort();
@@ -422,7 +455,7 @@ export function createRepairImport({ onApply }) {
         await recognizeRepairImage(blob, { onProgress, signal });
       if (slots.repair !== slot || slot.rows) return;
       if (!Array.isArray(result?.words)) throw new Error("识别结果格式有误");
-      const { rows, foundHeader } = photoDraft(result.words, file.name + " · " + ocrSource);
+      const { rows, foundHeader } = photoDraft(result.words, file.name, ocrSource);
       if (!rows.length) return manualDraft(slot, ocrSource + " 未识别到明细。");
       slot.rows = rows;
       slot.message = foundHeader ? "已按表头分列，请逐行复核。" : "未找到表头，请将每行识别文字整理到对应字段。";
@@ -500,7 +533,7 @@ export function createRepairImport({ onApply }) {
   find("[data-manual]").addEventListener("click", () => manualDraft(slots.repair, "已切换到手工录入。"));
   find("[data-add-row]").addEventListener("click", () => {
     const slot = slots.repair;
-    slot.rows.push(emptyRow(slot.name + " · 手工录入"));
+    slot.rows.push(emptyRow(slot.name));
     reviewed.checked = false;
     renderEditor(slot.rows.length - 1);
     refresh();

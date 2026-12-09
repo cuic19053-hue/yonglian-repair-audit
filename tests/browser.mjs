@@ -78,8 +78,8 @@ async function checkMobile(page) {
 
 // Use an independent, legible receipt with values absent from the built-in demo.
 // Draw it as pixels so neither the parser nor the OCR engine can read hidden text.
-async function receiptPng(page) {
-  const encoded = await page.evaluate(() => {
+async function receiptPng(page, firstPrice = "540.00") {
+  const encoded = await page.evaluate(price => {
     const canvas = document.createElement("canvas");
     canvas.width = 1500;
     canvas.height = 520;
@@ -91,12 +91,12 @@ async function receiptPng(page) {
     const xs = [48, 450, 760, 965, 1175];
     const lines = [
       ["配件名称", "规格", "单位", "数量", "维修单价"],
-      ["启动电池", "BAT-24", "块", "2", "540.00"],
+      ["启动电池", "BAT-24", "块", "2", price],
       ["制动软管", "BR-18", "条", "1", "72.00"],
     ];
     lines.forEach((line, i) => line.forEach((cell, j) => g.fillText(cell, xs[j], 100 + i * 150)));
     return canvas.toDataURL("image/png").split(",")[1];
-  });
+  }, firstPrice);
   return Buffer.from(encoded, "base64");
 }
 
@@ -334,4 +334,87 @@ test("Phone users can inspect the highlighted original and return to the selecte
   await page.locator("#back-to-items").click();
   assert.ok(await page.locator('[data-row="1"]').evaluate(el => el === document.activeElement));
   await checkMobile(page);
+});
+
+test("Photo sources and evidence boxes follow the actual OCR, corrected and manual rows", async (t) => {
+  const page = await openHome(t, staticHome);
+  const filename = "复核报价.png";
+  const png = await receiptPng(page, ""); // The pixels in the first price cell are blank.
+  const rows = page.locator("[data-draft-row]");
+  const field = (i, key) => rows.nth(i).locator('[data-field="' + key + '"]');
+  const source = page.locator("#source");
+  const rowSource = page.locator("#repair-row .source");
+  const mark = page.locator("#photo-mark");
+  async function apply() {
+    await page.locator("#repair-reviewed").check();
+    await page.locator("#repair-import-apply").click();
+    await page.locator("#repair-import-dialog").waitFor({ state: "hidden" });
+  }
+  async function fillManual(i, name) {
+    const values = { name, spec: "ZZ-1", unit: "套", qty: "5", price: "33" };
+    for (const [key, value] of Object.entries(values)) await field(i, key).fill(value);
+  }
+  await page.locator("#repair-import").click();
+  await page.locator('[data-sample="contract"]').click();
+  await page.locator("#repair-file").setInputFiles({ name: filename, mimeType: "image/png", buffer: png });
+  await rows.first().waitFor({ timeout: 180_000 });
+  assert.equal(await rows.count(), 2);
+  assert.equal(await field(0, "price").inputValue(), "");
+  await field(0, "price").fill("525");
+  await field(0, "qty").fill("3");
+  const secondPrice = await field(1, "price").inputValue();
+  await field(1, "price").fill("90");
+  await field(1, "price").fill(secondPrice); // Restoring the OCR value restores its provenance.
+  await page.locator("[data-add-row]").click();
+  await fillManual(2, "另录线束");
+  await apply();
+  assert.match(await source.innerText(), /浏览器 OCR.*识别原值 1 行、人工校订 1 行、手工录入 1 行/);
+  const mixed = await auditCsv(page);
+  assert.equal(mixed.length, 3);
+  const sources = mixed.map(record => record.维修单来源);
+  assert.match(sources[0], /原图OCR \+ 人工校订（修改数量、补录维修单价）.*照片第 1 行/);
+  assert.match(sources[1], /原图OCR · 浏览器 OCR · 照片第 2 行/);
+  assert.equal(sources[2], filename + " · 手工录入 · 草稿第 3 行");
+  let firstTop;
+  for (let i = 0; i < 3; i++) {
+    await page.locator('[data-row="' + i + '"]').click();
+    assert.equal(await rowSource.innerText(), sources[i]);
+    assert.equal(await mark.isVisible(), i < 2);
+    if (i === 0) firstTop = await mark.evaluate(el => parseFloat(el.style.top));
+    if (i === 1) assert.ok(await mark.evaluate(el => parseFloat(el.style.top)) > firstTop);
+  }
+  const photo = await page.locator("#photo").getAttribute("src");
+  assert.ok(photo.startsWith("data:image/png;base64,"));
+  await page.locator("#repair-import").click();
+  await rows.first().locator("[data-delete-row]").click();
+  // Replace all original fields of the surviving OCR row in place.
+  await fillManual(0, "重录灯罩");
+  assert.ok(await page.locator("[data-bbox]").isHidden());
+  await apply();
+  assert.match(await source.innerText(), /本地照片 · 手工录入/);
+  assert.doesNotMatch(await source.innerText(), /OCR/);
+  assert.ok(await mark.isHidden());
+  assert.equal((await auditCsv(page))[0].维修单来源, filename + " · 手工录入 · 草稿第 1 行");
+
+  await page.locator("#repair-import").click();
+  while (await rows.count()) await rows.last().locator("[data-delete-row]").click();
+  for (const [i, name] of ["密封圈", "水管"].entries()) {
+    await page.locator("[data-add-row]").click();
+    await fillManual(i, name);
+  }
+  await apply();
+  assert.match(await source.innerText(), /本地照片 · 手工录入/);
+  assert.doesNotMatch(await source.innerText(), /OCR/);
+  const manual = await auditCsv(page);
+  assert.equal(manual.length, 2);
+  for (const [i, record] of manual.entries()) {
+    await page.locator('[data-row="' + i + '"]').click();
+    assert.equal(record.维修单来源, filename + " · 手工录入 · 草稿第 " + (i + 1) + " 行");
+    assert.equal(await rowSource.innerText(), record.维修单来源);
+    assert.equal(await page.locator("#photo").getAttribute("src"), photo);
+    await page.locator("#photo-frame").click();
+    assert.ok(await page.locator("#large-photo").isVisible());
+    assert.ok(await page.locator("#large-mark").isHidden());
+    await page.locator("#close-photo").click();
+  }
 });
