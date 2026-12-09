@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#182d38" />
+    <meta name="theme-color" content="#34292b" />
     <link rel="icon" href="data:," />
     <title>一单查价 · 车辆维修合同核对</title>
     <link rel="stylesheet" href="./repair.css" />
     <link rel="stylesheet" href="./repair-review.css" />
   </head>
   <body>
+    <a class="skip-link" href="#audit-main">跳到核价工作台</a>
     <header class="bar">
       <div>
         <i aria-hidden="true"><svg
@@ -30,14 +31,17 @@
   <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
   <path d="M7 12h10" />
 </svg></i><strong>一单查价</strong
-        ><span>社会服务 · 车辆管理</span>
+        ><span>永联<br>社会服务事业部</span>
       </div>
+      <nav aria-label="核价工作台导航">
+        <a href="#audit-summary">核价摘要</a><a href="#audit-lines">维修明细</a><a href="#audit-proof">单行核对</a>
+      </nav>
     </header>
     <p id="startup-status" role="status">正在读取维修核价工作区…</p>
-    <main inert>
+    <main id="audit-main" tabindex="-1" inert>
       <div class="mast">
         <div>
-          <small>SS02 · 采购复核</small>
+          <small><b>SS02</b> 车辆采购复核</small>
           <h1>车辆维修合同核价</h1>
         </div>
         <div class="toolbar">
@@ -69,17 +73,17 @@
         <button type="button" id="retry-originals" hidden>重试原件</button>
         <button type="button" id="open-history">历史版本</button>
       </div>
-      <div class="summary" aria-label="维修单核价摘要">
+      <div id="audit-summary" tabindex="-1" class="summary" aria-label="维修单核价摘要">
         <div class="summary-total">
           <div><small>首次报价 · 已匹配超价差额</small><b id="excess"></b><small id="latest-total" hidden></small></div>
           <button id="open-review" type="button">预览异常核对单</button>
         </div>
-        <div><small>超合同价</small><b id="over-count"></b></div>
-        <div><small>需人工核实</small><b id="review-count"></b></div>
-        <div><small>符合合同价</small><b id="ok-count"></b></div>
+        <button type="button" class="summary-filter" data-summary-filter="over" aria-controls="items"><small>超合同价</small><b id="over-count"></b></button>
+        <button type="button" class="summary-filter" data-summary-filter="pending" aria-controls="items"><small>需人工核实</small><b id="review-count"></b></button>
+        <button type="button" class="summary-filter" data-summary-filter="ok" aria-controls="items"><small>符合合同价</small><b id="ok-count"></b></button>
       </div>
       <div class="desk">
-        <section class="list">
+        <section class="list" id="audit-lines" tabindex="-1">
           <header>
             <h2>维修明细</h2>
             <span id="remaining"></span>
@@ -96,11 +100,12 @@
             <button data-filter="all">全部</button
             ><button data-filter="over">超价</button
             ><button data-filter="pending">待核实</button>
+            <button data-filter="ok">符合</button>
             <span id="result-count" role="status"></span>
           </div>
           <div id="items"></div>
         </section>
-        <section class="proof" aria-label="维修单与合同证据">
+        <section id="audit-proof" tabindex="-1" class="proof" aria-label="维修单与合同证据">
           <header>
             <div class="selected-part">
               <p id="part-meta"></p>

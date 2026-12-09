@@ -151,8 +151,6 @@ h1 {
 .summary > div + div { border-left: 1px solid var(--line); }
 .summary small { font-size: 13px; color: var(--muted); }
 .summary b { font-size: clamp(22px, 2vw, 30px); font-variant-numeric: tabular-nums; }
-.summary > div:first-child { background: #214642; color: #fff; }
-.summary > div:first-child small { color: #cce1da; }
 .summary > .summary-total {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px;
 }
@@ -586,3 +584,67 @@ dialog::backdrop {
 #requote-form button[type=submit] { background:#245649; color:white; }
 #requote-result, #latest-total, #review-latest { font-size:13px; font-variant-numeric:tabular-nums; }
 #review-latest { margin-top:8px; font-weight:650; }
+
+/* Procurement ledger: permanent document index and a light evidence sheet. */
+:root {
+  --ink:#302b29; --muted:#635a53; --line:#d6cec2; --dark:#34292b;
+  --audit-red:#943c32; --paper:#fffdf8; background:#eeeae1;
+}
+.skip-link { position:absolute; left:12px; top:-70px; z-index:20; background:white; padding:9px; }
+.skip-link:focus { top:8px; }
+.bar { background:var(--dark); border-bottom:3px solid var(--audit-red); }
+.bar div > i { border-radius:3px; background:#f1ddd0; color:#73342d; }
+.bar span { color:#ecded5; }
+.bar nav { display:flex; align-items:center; gap:12px; }
+.bar nav a { color:#f5e9e2; font-size:13px; text-underline-offset:4px; text-decoration:none; }
+.bar nav a:hover, .bar nav a:focus-visible { text-decoration:underline; }
+.mast h1, #detail-title, .review-paper h1 { font-family:"Songti SC","STSong","SimSun",Georgia,serif; letter-spacing:.01em; }
+.mast small b { background:#6f322e; color:#fff9ed; padding:2px 5px; margin-right:5px; }
+#repair-import, #requote-form button[type=submit], .review-actions .accent { background:var(--audit-red); border-color:var(--audit-red); color:white; }
+.toolbar button, .line-search input, .filters button, .summary-filter, .comparison, .documents > section, .list, .proof { border-radius:2px; }
+.summary { background:var(--paper); border-radius:0; border-block:2px solid #644b46; margin-block:14px 18px; }
+.summary > .summary-total { background:#833a33; color:#fff9ef; border-right:1px solid var(--line); }
+.summary > .summary-total small { color:#ffebe1; }
+.summary-filter { display:grid; align-content:center; justify-items:start; gap:4px; padding:11px clamp(10px,1.6vw,22px); border:0; border-right:1px dashed #c9bcae; background:transparent; text-align:left; }
+.summary-filter:last-child { border-right:0; }
+.summary-filter:hover, .summary-filter[aria-pressed=true] { background:#f0e4d9; box-shadow:inset 0 -3px var(--audit-red); }
+.summary-filter small { text-decoration:underline; text-decoration-style:dotted; text-underline-offset:4px; }
+.summary-filter b, #excess, .prices dd, .item-excess { font-family:"IBM Plex Mono","SFMono-Regular",Menlo,monospace; font-variant-numeric:tabular-nums; }
+#open-review { color:#6e302b; background:#f3e2d8; border:1px solid #cda79b; }
+.list, .proof { background:var(--paper); }
+.desk header { background:#f3eee5; border-top:2px solid #66574c; }
+.item { border-radius:0; border-bottom:1px dashed #cec5ba; }
+.item[aria-pressed=true] { background:#f5eae0; border-color:transparent; box-shadow:inset 3px 0 var(--audit-red); }
+.item-excess { color:#8d362d; }
+.filters button[aria-pressed=true] { background:#54413c; border-color:#54413c; }
+.comparison { background:#fcf9f1; border:1px solid #d6c8b7; border-top:2px solid #a77e61; }
+.comparison[data-status=over] #line-excess, .flag[data-status=over] { color:#942c24; }
+.flag[data-status=over] { background:#f8e0d6; }
+#formula { border-top:1px dashed #c4b4a4; }
+#finding, .finding-line a, .sheet-title, .documents .source, #remaining { color:#675044; }
+.documents > section { border-color:#d6cabc; background:#fffdf8; }
+#requote-form { background:#f5eee1; border-color:#a67a52; }
+.review-paper header, .review-group h2 { border-color:#734139; }
+.review-total { color:#7c372f; }
+#repair-import-dialog { --rimp-green:var(--audit-red); }
+#repair-import-dialog .rimp-head { background:var(--dark); }
+#audit-main:focus { outline:none; }
+:where(a,button,input,select,textarea,[tabindex="-1"]):focus-visible { outline:3px solid #b05b28; outline-offset:2px; }
+@media screen and (min-width:1100px) {
+  body:not(.reviewing) { padding-left:146px; }
+  .bar { position:fixed; inset:0 auto 0 0; width:146px; height:auto; align-items:stretch; justify-content:start; flex-direction:column; padding:32px 16px; border:0; border-left:5px solid var(--audit-red); }
+  .bar div { display:grid; justify-items:start; gap:10px; }
+  .bar div > i { padding:8px; }
+  .bar strong { font-size:23px; letter-spacing:.04em; }
+  .bar nav { display:grid; align-items:start; gap:0; margin-top:38px; }
+  .bar nav a { border-top:1px solid #635353; padding:13px 0; }
+  main { padding:24px clamp(18px,2.5vw,45px); }
+  .mast { padding-bottom:10px; border-bottom:1px solid #c6bbae; }
+  .mast h1 { font-size:clamp(30px,3vw,46px); }
+  .desk { grid-template-columns:minmax(240px,.64fr) minmax(0,1.72fr); gap:14px; }
+}
+@media (max-width:760px) {
+  .bar nav { gap:10px; }
+  .bar nav a { font-size:12px; padding:8px 0; }
+  .summary > .summary-total { border-right:0; border-bottom:1px solid var(--line); }
+}

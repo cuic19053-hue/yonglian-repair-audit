@@ -761,3 +761,26 @@ test("supplier requote preserves original variance, reopens from the workspace, 
   assert.ok(await page.locator("#latest-total").isHidden());
   assert.equal(await input.inputValue(), "");
 });
+
+test("ledger totals open the matching uploaded lines and preserve the supplier requote", async t => {
+  const page = await openHome(t);
+  await importReviewTables(page, ["启动马达,M18,台,3,620","机油滤芯,K2,只,2,48","支架,B1,只,1,65"],
+    ["启动马达,M18,台,560","机油滤芯,K2,只,50"]);
+  await page.getByLabel("定位明细").fill("支架");
+  await page.click('[data-summary-filter="over"]');
+  assert.equal(await page.locator("#items .item").count(),1);
+  assert.equal(await page.locator("#detail-title").innerText(),"启动马达");
+  assert.equal(await page.locator("#excess").innerText(),"¥180.00");
+  await page.fill("#requote-price","580");
+  await page.getByRole("button",{name:"登记复报价"}).click();
+  await page.click('[data-summary-filter="ok"]');
+  assert.equal(await page.locator("#detail-title").innerText(),"机油滤芯");
+  await saved(page);
+  await page.reload();
+  await page.locator("main:not([inert])").waitFor();
+  assert.equal(await page.locator('[data-filter="ok"]').getAttribute("aria-pressed"),"true");
+  await page.click('[data-summary-filter="pending"]');
+  assert.equal(await page.locator("#detail-title").innerText(),"支架");
+  const [motor] = await auditCsv(page);
+  assert.deepEqual([motor.已匹配超价差额,motor.维修方复报单价,motor.复报后本行超价],["180","580","60"]);
+});

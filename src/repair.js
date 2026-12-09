@@ -198,7 +198,7 @@ function updateQuery(value) {
 }
 
 function inFilter(i) {
-  const statusMatches = filter === "all" || (filter === "over" ? audits[i].status === "over" : isPending(audits[i]));
+  const statusMatches = filter === "all" || (filter === "pending" ? isPending(audits[i]) : audits[i].status === filter);
   return statusMatches && (!searchTerms.length || searchIndex[i].some(source => searchTerms.every(term => source.includes(term))));
 }
 
@@ -278,6 +278,9 @@ function drawList() {
     heading.append(node("strong", row.name || "待核配件"), badge(audits[i].status));
     const sub = node("small");
     sub.append(node("span", row.spec || "规格待核"), node("span", null, "item-status"));
+    if (audits[i].status === "over") {
+      sub.prepend(node("b", "+" + money(audits[i].excess), "item-excess"));
+    }
     button.append(heading, sub, node("span", null, "item-note"));
     updateListRecord(button, followUps[i]);
     button.onclick = () => selectRow(i);
@@ -291,6 +294,8 @@ function drawList() {
     button.setAttribute("aria-pressed", String(Number(button.dataset.row) === selected));
   for (const b of document.querySelectorAll("[data-filter]"))
     b.setAttribute("aria-pressed", String(b.dataset.filter === filter));
+  for (const b of document.querySelectorAll("[data-summary-filter]"))
+    b.setAttribute("aria-pressed", String(b.dataset.summaryFilter === filter));
   if (selected < 0) {
     $("part-meta").textContent = "";
     $("back-to-items").hidden = true;
@@ -352,7 +357,7 @@ function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, original
   selected = audits.findIndex((item) => item.status === "over");
   if (Number.isInteger(view.selected) && view.selected >= -1 && view.selected < repairs.length)
     selected = view.selected;
-  filter = ["over", "pending"].includes(view.filter) ? view.filter : "all";
+  filter = ["over", "pending", "ok"].includes(view.filter) ? view.filter : "all";
   followUps = followUps.map((record, index) => record && (view.followUps?.[index] || record));
   drawOriginals();
   $("source").textContent = sourceLabel + " · " + repairs.length + " 行";
@@ -394,6 +399,15 @@ for (const b of document.querySelectorAll("[data-filter]"))
     drawList();
     save("筛选维修明细");
   };
+for (const button of document.querySelectorAll("[data-summary-filter]")) {
+  button.onclick = () => {
+    updateQuery("");
+    filter = button.dataset.summaryFilter;
+    drawList();
+    $("audit-lines").focus();
+    save("按整单核价结果定位明细");
+  };
+}
 const sampleImage = sampleReceipt(demoRepairs);
 function demo() {
   load({
