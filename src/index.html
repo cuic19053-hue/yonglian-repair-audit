@@ -123,6 +123,7 @@
                 <div><dt>本行超价差额</dt><dd id="line-excess"></dd></div>
               </dl>
               <strong id="formula"></strong>
+              <div id="vehicle-strip" hidden><span id="vehicle-info"></span><button id="open-vehicle" type="button" aria-haspopup="dialog">查看本车维修记录</button></div>
               <div class="finding-line">
                 <p id="finding"></p>
                 <a href="#evidence">查看核价依据 ↓</a>
@@ -260,6 +261,10 @@
         <div id="review-lines"></div>
       </article>
     </section>
+    <dialog id="vehicle-history" aria-labelledby="vehicle-heading">
+      <header><h2 id="vehicle-heading">本车维修记录</h2><button id="vehicle-close" type="button">关闭</button></header>
+      <div class="vehicle-body"><p id="vehicle-context"></p><p id="vehicle-message" role="status"></p><div id="vehicle-records"></div></div>
+    </dialog>
     <dialog id="workspace-history" aria-labelledby="history-heading">
       <header><h2 id="history-heading">维修核价历史</h2><button id="history-close">关闭</button></header>
       <div class="history-body">

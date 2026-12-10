@@ -1,4 +1,4 @@
-export function sampleReceipt(rows) {
+export function sampleReceipt(rows, vehicle) {
   const canvas = document.createElement("canvas");
   canvas.width = 1320;
   canvas.height = 820;
@@ -17,7 +17,7 @@ export function sampleReceipt(rows) {
   ctx.fillStyle = "#26353a";
   write("车辆维修报价单", 0.055, 0.078, 43, 680);
   ctx.fillStyle = "#506268";
-  write("社会服务车辆组  /  模拟单据", 0.944, 0.078, 23, 500, "right");
+  write(vehicle.code + "  /  " + vehicle.date + "  /  模拟单据", 0.944, 0.078, 23, 500, "right");
   ctx.fillStyle = "#2b3e42";
   ctx.fillRect(0.05 * w, 0.145 * h, 0.9 * w, 2);
   const anchors = [0.19, 0.445, 0.6, 0.72, 0.86];

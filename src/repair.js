@@ -1,3 +1,4 @@
+import { archiveLabel, bindVehicleHistory, demoVehicle } from "./vehicle-history.js";
 import { historyList } from "./workspace-history.js";
 import { auditRepair, evaluateRequote, matchedExcessTotal, demoRepairs, demoContract } from "./repair-audit.js";
 import { openWorkspace } from './workspace-store.js';
@@ -336,8 +337,8 @@ $("back-to-items").onclick = () => {
   itemButton(selected)?.focus({ preventScroll: true });
   itemButton(selected)?.scrollIntoView({ block: "center" });
 };
-let documentLabel, activeOriginals = {}, photoKind;
-function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, originals = {}, view = {} }) {
+let documentLabel, activeOriginals = {}, photoKind, vehicle;
+function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, originals = {}, vehicle: linkedVehicle, view = {} }) {
   const checked = auditRepair(repairRows, contractRows);
   repairs = repairRows;
   catalog = contractRows;
@@ -352,6 +353,9 @@ function load({ repairRows, contractRows, sourceLabel, photoUrl: photo, original
   followUps = checked.map(result => result.status === "ok" ? null : { status: "待处置", note: "" });
   activeOriginals = originals;
   documentLabel = sourceLabel;
+  vehicle = linkedVehicle ?? (photo === sampleImage ? demoVehicle : null);
+  $("vehicle-strip").hidden = !vehicle;
+  $("vehicle-info").textContent = vehicle ? vehicle.code + " · " + vehicle.date : "";
   photoKind = view.photoKind ?? (photo === sampleImage ? "sample" : photo ? "original" : null);
   photoUrl = photo || null;
   selected = audits.findIndex((item) => item.status === "over");
@@ -408,7 +412,7 @@ for (const button of document.querySelectorAll("[data-summary-filter]")) {
     save("按整单核价结果定位明细");
   };
 }
-const sampleImage = sampleReceipt(demoRepairs);
+const sampleImage = sampleReceipt(demoRepairs, demoVehicle);
 function demo() {
   load({
     repairRows: demoRepairs,
@@ -546,6 +550,11 @@ $("export-audit").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 };
+bindVehicleHistory({
+  current: () => ({ vehicle, ref: activeOriginals.repair?.ref, row: repairs[selected] }),
+  money, node, download: downloadOriginal,
+  database: async () => { await lastSave; return store; },
+});
 const importer = createRepairImport({ onApply: load, onChange: save, registerOriginal, downloadOriginal });
 let store, ready = false, status = "正在读取工作区…", loadFailure = "", saveFailure = "";
 let lastSave = Promise.resolve(), saveNumber = 0;
@@ -594,11 +603,11 @@ function save(label) {
   const state = structuredClone({
     version: 1, repairRows: repairs, contractRows: catalog, sourceLabel: documentLabel,
     originals: { repair: activeOriginals.repair?.ref, contract: activeOriginals.contract?.ref },
-    photoKind, followUps, filter, selected, query: $("line-query").value, draft: importer.snapshot(),
+    vehicle, photoKind, followUps, filter, selected, query: $("line-query").value, draft: importer.snapshot(),
   });
   const id = ++saveNumber;
   const sheet = activeOriginals.repair?.file?.name || activeOriginals.repair?.ref?.name;
-  lastSave = store.save(state, sheet ? label + " · " + sheet : label).then(() => {
+  lastSave = store.save(state, archiveLabel(vehicle, activeOriginals.repair?.ref, sheet ? label + " · " + sheet : label)).then(() => {
     if (id === saveNumber) saveFailure = "";
   }, () => {
     if (id === saveNumber) saveFailure = "本次进度未保存，可继续操作或重试保存。";
@@ -681,7 +690,11 @@ let historyRequest = 0;
 const history = historyList({
   host: historyDialog.querySelector(".history-body"), select: versions, open: restoreButton,
   message: $("history-message"), readyText: "恢复后可接续办理，现有已保存版本仍可打开。",
-  read: async options => { await lastSave; return store.history(options); },
+  read: async options => {
+    await lastSave;
+    const rows = await store.history(options);
+    return rows.map(entry => ({ ...entry, label: entry.label.replace(/^(车档〔[^〕]+〕 \d{4}-\d{2}-\d{2}) [a-f0-9]{64} /u, "$1 · ") }));
+  },
 });
 $("open-history").onclick = () => {
   historyRequest++;

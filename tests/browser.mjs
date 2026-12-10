@@ -784,3 +784,42 @@ test("ledger totals open the matching uploaded lines and preserve the supplier r
   const [motor] = await auditCsv(page);
   assert.deepEqual([motor.已匹配超价差额,motor.维修方复报单价,motor.复报后本行超价],["180","580","60"]);
 });
+
+test("vehicle history pairs dates and originals, isolates vehicles and preserves the current quote", async t => {
+  const page = await openHome(t, home, { width: 375, height: 812 });
+  const open = page.getByRole("button", { name: "查看本车维修记录" });
+  await open.click();
+  assert.match(await page.locator("#vehicle-records").innerText(), /同配件同规格[\s\S]*470\.00/);
+  await checkMobile(page);
+  await page.getByRole("button", { name: "下载这张维修原单" }).waitFor();
+  await page.locator("#vehicle-close").click();
+
+  async function apply(code, date, quote) {
+    const filename = code + "-" + date + ".csv";
+    const bytes = Buffer.from("配件名称,规格,单位,数量,维修单价\r\n泵组件,WA-10,台,3," + quote);
+    await page.locator("#repair-import").click();
+    await page.locator("#repair-file").setInputFiles({ name: filename, mimeType: "text/csv", buffer: bytes });
+    await page.locator("#contract-file").setInputFiles({ name: "价目.csv", mimeType: "text/csv",
+      buffer: Buffer.from("配件名称,规格,单位,合同单价\r\n泵组件,WA-10,台,560") });
+    await page.locator("#vehicle-code").fill(code);
+    assert.ok(await page.locator("#repair-import-apply").isDisabled());
+    await page.locator("#vehicle-date").fill(date);
+    await page.locator("#repair-import-apply").click();
+    await page.locator("#repair-import-dialog").waitFor({ state: "hidden" });
+    await saved(page);
+    return bytes;
+  }
+  const previous = await apply("服务车09", "2026-10-11", 530);
+  await apply("服务车19", "2026-10-15", 711);
+  await apply("服务车09", "2026-11-24", 620);
+  assert.equal(await page.locator("#line-excess").innerText(), "¥180.00");
+  await page.reload();
+  await open.click();
+  await page.locator("#vehicle-message").filter({ hasText: "共 1 张" }).waitFor();
+  const record = page.locator("#vehicle-records article");
+  assert.match(await record.innerText(), /2026-10-11[\s\S]*530\.00/);
+  assert.equal(await record.count(), 1);
+  assert.deepEqual(await originalBytes(record.locator("button")), previous);
+  await page.locator("#vehicle-close").click();
+  assert.equal(await page.locator("#line-excess").innerText(), "¥180.00");
+});

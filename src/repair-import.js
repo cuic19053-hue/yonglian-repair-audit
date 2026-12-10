@@ -1,3 +1,4 @@
+import { vehicleCode } from "./vehicle-history.js";
 import Papa from "papaparse";
 import readExcel from "read-excel-file";
 import { parseRepairTable, parseContractTable, demoRepairs, demoContract } from "./repair-audit.js";
@@ -282,6 +283,10 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
       <button type="button" id="import-retry-save" hidden>重试保存</button>
       <button type="button" id="import-retry" hidden>重试原件</button>
       <div class="rimp-slots"></div>
+      <fieldset class="vehicle-fields" hidden><legend>关联本车维修记录（选填）</legend>
+        <label>车辆编号或车牌<input id="vehicle-code" name="vehicle" maxlength="32" autocomplete="off" spellcheck="false" placeholder="例如：服务车07…"></label>
+        <label>维修单日期<input id="vehicle-date" name="receipt-date" type="date" autocomplete="off"></label>
+      </fieldset>
       <section id="repair-draft" hidden aria-labelledby="repair-draft-title">
         <h3 id="repair-draft-title">照片明细草稿</h3>
         <div class="rimp-progress" hidden>
@@ -302,6 +307,11 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
   const draft = find("#repair-draft"), photo = find("img"), box = find("[data-bbox]");
   const editor = find("[data-draft-rows]"), reviewed = find("#repair-reviewed");
   const apply = find("#repair-import-apply"), summary = find("[data-summary]");
+  const code = find("#vehicle-code"), date = find("#vehicle-date");
+  for (const input of [code, date]) {
+    input.oninput = refresh;
+    input.onchange = () => { refresh(); onChange("登记维修单车辆与日期"); };
+  }
   const progressArea = find(".rimp-progress"), progress = find("progress"), progressText = find("[data-progress]");
   const guidance = {
     local: "照片由本机 Vision OCR 识别。",
@@ -343,6 +353,10 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
       if (!slot?.rows?.length || (slot.isPhoto && !slot.photoUrl)) ready = false;
     }
     const repair = slots.repair;
+    find(".vehicle-fields").hidden = !repair?.original;
+    const id = vehicleCode(code.value);
+    const linking = repair?.original && Boolean(id || date.value);
+    const invalidLink = linking && (!id || !date.validity.valid || !/^\d{4}-\d{2}-\d{2}$/.test(date.value) || /[〔〕]/u.test(id) || id.length > 32);
     const needsReview = Boolean(repair?.isPhoto && repair.rows);
     const bad = needsReview ? repair.rows.findIndex((row, index) => !normalizedDraft(row, index)) : -1;
     reviewed.disabled = !repair?.photoUrl || !needsReview || !repair.rows.length || bad >= 0;
@@ -351,8 +365,9 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
     else if (bad >= 0) message = "请检查草稿第 " + (bad + 1) + " 行：填写名称、非负数量和精确到分的单价。";
     else if (needsReview && !reviewed.checked) message = "请对照照片检查明细，并勾选复核确认。";
     else if (ready) message = sourceLabel();
+    if (invalidLink) message = "请填写有效的车辆编号和维修单日期，或清空两项后仅核价。";
     summary.textContent = message;
-    apply.disabled = applying || !ready || (needsReview && (bad >= 0 || !reviewed.checked));
+    apply.disabled = applying || invalidLink || !ready || (needsReview && (bad >= 0 || !reviewed.checked));
   }
 
   function highlight(bbox) {
@@ -422,6 +437,7 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
 
   function replace(key, slot) {
     slots[key]?.controller?.abort();
+    if (key === "repair" && slots[key]?.original !== slot.original) { code.value = ""; date.value = ""; }
     slots[key] = slot;
     if (key === "repair") {
       reviewed.checked = false;
@@ -573,6 +589,7 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
       onApply({
         ...structuredClone({ repairRows, contractRows: contract.rows }),
         photoUrl: repair.photoUrl || null, sourceLabel: sourceLabel(),
+        vehicle: repair.original && vehicleCode(code.value) ? { code: vehicleCode(code.value), date: date.value } : null,
         originals: { repair: repair.original, contract: contract.original },
       });
       dialog.close();
@@ -601,7 +618,7 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
   return {
     originals: () => Object.values(slots).map(slot => slot?.original).filter(Boolean),
     snapshot() {
-      const state = { reviewed: reviewed.checked, open: dialog.open };
+      const state = { reviewed: reviewed.checked, open: dialog.open, vehicleCode: code.value, vehicleDate: date.value };
       for (const [key, slot] of Object.entries(slots)) {
         if (!slot) continue;
         const { origin, name, isPhoto, engine, rows, error, message } = slot;
@@ -618,6 +635,8 @@ export function createRepairImport({ onApply, onChange, registerOriginal, downlo
         slots[key] = { ...saved, original, photoUrl: saved.isPhoto && original?.preview };
         if (!saved.rows && !saved.error) slots[key].message = "上次读取尚未完成，请继续读取原件。";
       }
+      code.value = state.vehicleCode || "";
+      date.value = state.vehicleDate || "";
       reviewed.checked = Boolean(state.reviewed);
       renderEditor();
       refresh();
