@@ -1,0 +1,4 @@
+**/yl-third.js linguist-generated=true
+**/vendor/** linguist-vendored=true
+index.html linguist-generated=true -diff
+**/vision-*/** linguist-vendored=true

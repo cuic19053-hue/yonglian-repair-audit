@@ -1,8 +1,8 @@
 #repair-import-dialog {
-  --rimp-ink: #1e323c;
-  --rimp-muted: #55676d;
-  --rimp-line: #ccd5d5;
-  --rimp-accent: #23576a;
+  --rimp-ink: var(--ink);
+  --rimp-muted: var(--muted);
+  --rimp-line: var(--line);
+  --rimp-accent: var(--blue);
   box-sizing: border-box;
   width: min(960px, calc(100vw - 28px));
   max-width: none;
@@ -12,13 +12,13 @@
   overflow: hidden;
   border: 1px solid #869e8e;
   border-radius: 12px;
-  background: #f4f7f2;
+  background: var(--soft);
   color: var(--rimp-ink);
-  font: 14px/1.5 Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  font: inherit;
   box-shadow: 0 18px 70px #122c2259;
 }
 #repair-import-dialog[open] { display: flex; flex-direction: column; }
-#repair-import-dialog::backdrop { background: #10251fd4; }
+#repair-import-dialog::backdrop { background: #0e1d3b80; }
 #repair-import-dialog [hidden] { display: none; }
 #repair-import-dialog * { box-sizing: border-box; }
 #repair-import-dialog :is(h2, h3, p, figure, fieldset) { margin: 0; }
@@ -31,14 +31,14 @@
 }
 #repair-import-dialog button {
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: 8px;
   padding: 5px 12px;
-  border: 1px solid #99b3a3;
+  border: 1px solid #c9d5e8;
   background: white;
   color: var(--rimp-ink);
   font: inherit;
 }
-#repair-import-dialog button:hover:enabled { background: #e4eeee; }
+#repair-import-dialog button:hover:enabled { background: var(--blue-soft); }
 .rimp-head, .rimp-foot, .rimp-actions {
   display: flex;
   align-items: center;
@@ -46,10 +46,19 @@
   gap: 12px;
 }
 .rimp-head, .rimp-foot { padding: 14px 20px; flex: none; }
-.rimp-head { background: #1b303a; color: #fff; }
+.rimp-head { background: var(--dark); color: #fff; }
 .rimp-foot { border-top: 1px solid var(--rimp-line); background: white; }
+.rimp-foot > div { min-width: 0; }
+#repair-import-dialog [data-carry] { color: #86422a; font-weight: 650; font-size: 13px; }
 .rimp-body { padding: 16px 20px 20px; overflow: auto; overscroll-behavior: contain; }
 .rimp-hint, .rimp-slots small, .rimp-foot p { color: var(--rimp-muted); }
+#exercise-panel { margin-top: 10px; border: 1px solid #cbdcff; padding: 10px 12px; border-radius: 8px; background: #eff5ff; }
+#exercise-panel summary { color: #214a9e; font-weight: 650; cursor: pointer; }
+#exercise-panel[open] summary { margin-bottom: 6px; }
+#exercise-panel div, #exercise-panel label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+#exercise-panel div { margin-top: 9px; }
+#exercise-panel input { padding: 6px; color: inherit; border: 1px solid #99b3a3; border-radius: 4px; background: white; max-width: 100%; }
+#exercise-panel #load-exercise { color: white; background: var(--blue); border-color: var(--blue); }
 .rimp-slots {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -65,6 +74,11 @@
 }
 .rimp-slots section { display: grid; align-content: start; gap: 7px; }
 .rimp-actions { justify-content: flex-start; flex-wrap: wrap; }
+.rimp-extra { display: contents; }
+#catalog-scope { margin-top: 10px; background: #fdf1dc; padding: 10px; color: #653922; overflow-wrap: anywhere; }
+#catalog-omissions { font-weight: 650; }
+#catalog-scope label { display: block; margin-top: 8px; cursor: pointer; }
+#catalog-scope input { width: 17px; height: 17px; vertical-align: middle; accent-color: var(--blue); }
 .rimp-actions a { color: var(--rimp-accent); text-underline-offset: 3px; }
 .rimp-slots p, .rimp-foot p { overflow-wrap: anywhere; }
 .rimp-slots .rimp-error { color: #943b1c; }
@@ -89,11 +103,14 @@
 #repair-import-dialog [data-draft-rows] { display: grid; gap: 8px; margin-bottom: 10px; }
 #repair-import-dialog fieldset {
   display: grid;
-  grid-template-columns: 1.65fr 1.3fr .6fr .7fr .9fr auto;
-  align-items: end;
+  grid-template-columns: 1.65fr 1.3fr .65fr .7fr .95fr 1.25fr auto;
+  align-items: start;
   gap: 8px;
 }
 #repair-import-dialog legend { padding: 0 4px; font-weight: 650; }
+#repair-import-dialog [data-draft-row] small { overflow-wrap: anywhere; color: #635344; font-size: 11px; }
+#repair-import-dialog [data-delete-row] { align-self: center; }
+#repair-import-dialog [data-ocr-tip] { margin-top: 6px; font-size: 13px; }
 #repair-import-dialog fieldset label {
   display: grid; gap: 3px; min-width: 0; margin: 0; color: var(--rimp-muted); font-size: 13px;
 }
@@ -107,6 +124,16 @@
   flex: none; font-weight: 650; color: white; background: var(--rimp-accent); padding: 8px 16px;
 }
 #repair-import-dialog button:disabled { opacity: .58; cursor: default; }
+#repair-import-dialog .vehicle-fields small { flex-basis:100%; grid-column:1 / -1; line-height:1.5; }
+#repair-import-dialog :is(.basis-fields, .vehicle-fields) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  margin-top: 14px;
+}
+#repair-import-dialog .basis-fields p { grid-column: 1 / -1; color: #734139; }
+#repair-import-dialog .basis-fields select {
+  min-width: 0; width: 100%; height: 34px; background: white; border: 1px solid #a9bbae; border-radius: 4px;
+}
+#repair-import-dialog [hidden] { display: none !important; }
 @media (max-width: 650px) {
   #repair-import-dialog { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); }
   .rimp-head, .rimp-body, .rimp-foot { padding: 10px 12px; }

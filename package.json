@@ -12,6 +12,7 @@
     "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
+    "fflate": "0.8.4",
     "papaparse": "5.7.1",
     "read-excel-file": "6.0.3"
   },

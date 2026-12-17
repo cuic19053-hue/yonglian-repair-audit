@@ -1,0 +1,273 @@
+{
+  "sha256": "4b533b7ce9e23f27e9163c617eba1e23c332615014f4322345b7b7acb1a4738a",
+  "windows": [
+    {
+      "label": "desktop",
+      "width": 1440,
+      "height": 900,
+      "part": "车辆启动蓄电池",
+      "price": 520,
+      "qty": 2,
+      "contract": 480,
+      "unitDelta": 40,
+      "first": 80,
+      "reply": 490,
+      "after": 20,
+      "initial": {
+        "#desk-quote [aria-current]": [
+          300,
+          344
+        ],
+        "#desk-rate [aria-current]": [
+          300,
+          344
+        ],
+        "#line-excess": [
+          627,
+          662
+        ],
+        "#revised-excess": null,
+        "#requote-price": [
+          828,
+          849
+        ],
+        "#requote-form button[type=submit]": [
+          817,
+          860
+        ]
+      },
+      "submitted": {
+        "#desk-quote [aria-current]": [
+          300,
+          344
+        ],
+        "#desk-rate [aria-current]": [
+          300,
+          344
+        ],
+        "#line-excess": [
+          627,
+          662
+        ],
+        "#revised-excess": [
+          627,
+          662
+        ],
+        "#requote-price": [
+          828,
+          849
+        ],
+        "#requote-form button[type=submit]": [
+          817,
+          860
+        ]
+      },
+      "ref": "FH-79EC7C3D6A6F2B28",
+      "reading": [
+        480,
+        480
+      ],
+      "batteryLines": [
+        2,
+        57
+      ],
+      "physical": [
+        4,
+        55
+      ],
+      "capture": {
+        "frames": 420,
+        "seconds": 21.502,
+        "chapters": {
+          "home": 0.995,
+          "pending": 2.013,
+          "alias": 3.055,
+          "photo": 4.747,
+          "contract": 6.302,
+          "draft": 8.245,
+          "submitted": 9.309,
+          "after": 10.281,
+          "handoff": 12.028,
+          "history": 13.206,
+          "restored": 15.869,
+          "long-start": 17.097,
+          "browse": 18.047,
+          "recenter": 19.043,
+          "long": 20.77
+        },
+        "video": "desktop.webm"
+      }
+    },
+    {
+      "label": "phone",
+      "width": 390,
+      "height": 844,
+      "part": "车辆启动蓄电池",
+      "price": 520,
+      "qty": 2,
+      "contract": 480,
+      "unitDelta": 40,
+      "first": 80,
+      "reply": 490,
+      "after": 20,
+      "initial": {
+        "#desk-quote [aria-current]": [
+          357,
+          395
+        ],
+        "#desk-rate [aria-current]": null,
+        "#line-excess": [
+          693,
+          718
+        ],
+        "#revised-excess": null,
+        "#requote-price": [
+          955,
+          979
+        ],
+        "#requote-form button[type=submit]": [
+          948,
+          987
+        ]
+      },
+      "rate": {
+        "#desk-quote [aria-current]": null,
+        "#desk-rate [aria-current]": [
+          357,
+          395
+        ],
+        "#line-excess": [
+          693,
+          718
+        ],
+        "#revised-excess": null,
+        "#requote-price": [
+          955,
+          979
+        ],
+        "#requote-form button[type=submit]": [
+          948,
+          987
+        ]
+      },
+      "submitted": {
+        "#desk-quote [aria-current]": [
+          -148,
+          -110
+        ],
+        "#desk-rate [aria-current]": null,
+        "#line-excess": [
+          188,
+          213
+        ],
+        "#revised-excess": [
+          188,
+          213
+        ],
+        "#requote-price": [
+          453,
+          477
+        ],
+        "#requote-form button[type=submit]": [
+          445,
+          484
+        ]
+      },
+      "ref": "FH-17A3F0317C1E0146",
+      "reading": [
+        480,
+        480
+      ],
+      "batteryLines": [
+        2,
+        57
+      ],
+      "physical": [
+        4,
+        55
+      ],
+      "capture": {
+        "frames": 433,
+        "seconds": 20.02,
+        "chapters": {
+          "home": 0.995,
+          "rate": 1.877,
+          "pending": 2.871,
+          "photo": 5.393,
+          "draft": 7.862,
+          "submitted": 8.905,
+          "after": 9.834,
+          "handoff": 11.489,
+          "history": 12.693,
+          "restored": 15.404,
+          "long-start": 16.633,
+          "long-rate": 17.628,
+          "long": 19.346
+        },
+        "video": "phone.webm"
+      }
+    },
+    {
+      "label": "compact",
+      "width": 1280,
+      "height": 720,
+      "part": "车辆启动蓄电池",
+      "price": 520,
+      "qty": 2,
+      "contract": 480,
+      "unitDelta": 40,
+      "first": 80,
+      "reply": 490,
+      "after": 20,
+      "initial": {
+        "#desk-quote [aria-current]": [
+          247,
+          284
+        ],
+        "#desk-rate [aria-current]": [
+          247,
+          284
+        ],
+        "#line-excess": [
+          521,
+          551
+        ],
+        "#revised-excess": null,
+        "#requote-price": [
+          657,
+          678
+        ],
+        "#requote-form button[type=submit]": [
+          646,
+          689
+        ]
+      },
+      "submitted": {
+        "#desk-quote [aria-current]": [
+          247,
+          284
+        ],
+        "#desk-rate [aria-current]": [
+          247,
+          284
+        ],
+        "#line-excess": [
+          521,
+          551
+        ],
+        "#revised-excess": [
+          521,
+          551
+        ],
+        "#requote-price": [
+          658,
+          679
+        ],
+        "#requote-form button[type=submit]": [
+          646,
+          691
+        ]
+      }
+    }
+  ]
+}

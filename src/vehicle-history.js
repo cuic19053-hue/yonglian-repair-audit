@@ -40,7 +40,7 @@ async function priorDocuments(store, vehicle, currentId) {
   return [...found.values()].sort((a, b) => b.date.localeCompare(a.date) || b.revision - a.revision);
 }
 
-export function bindVehicleHistory({ current, money, download, node, database }) {
+export function bindVehicleHistory({ current, sourcePrice, download, node, database }) {
   const dialog = document.getElementById("vehicle-history");
   const list = document.getElementById("vehicle-records");
   const message = document.getElementById("vehicle-message");
@@ -56,7 +56,7 @@ export function bindVehicleHistory({ current, money, download, node, database })
       const li = node("li");
       if (matching(row)) li.append(node("small", "同配件同规格"));
       li.append(node("strong", [row.name, row.spec].filter(Boolean).join(" · ")),
-        node("span", `${row.qty ?? "待核"} ${row.unit} · 报价 ${money(row.price)} / ${row.unit}`),
+        node("span", `${row.qty ?? "待核"} ${row.unit} · 报价 ${sourcePrice(row)} / ${row.unit}`),
         node("small", row.source));
       items.append(li);
     }

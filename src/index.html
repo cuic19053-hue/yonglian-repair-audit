@@ -3,137 +3,179 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#34292b" />
+    <meta name="theme-color" content="#111e37" />
     <link rel="icon" href="data:," />
     <title>一单查价 · 车辆维修合同核对</title>
     <link rel="stylesheet" href="./repair.css" />
     <link rel="stylesheet" href="./repair-review.css" />
+    <link rel="stylesheet" href="./repair-desk.css" />
+    <link rel="stylesheet" href="./kit-dialog.css" />
+    <link rel="stylesheet" href="./settlement.css" />
   </head>
   <body>
     <a class="skip-link" href="#audit-main">跳到核价工作台</a>
-    <header class="bar">
-      <div>
-        <i aria-hidden="true"><svg
-  class="lucide lucide-scan-line"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
-  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
-  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
-  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
-  <path d="M7 12h10" />
-</svg></i><strong>一单查价</strong
-        ><span>永联<br>社会服务事业部</span>
-      </div>
-      <nav aria-label="核价工作台导航">
-        <a href="#audit-summary">核价摘要</a><a href="#audit-lines">维修明细</a><a href="#audit-proof">单行核对</a>
-      </nav>
-    </header>
+    <a class="skip-link" href="#audit-lines">跳到维修明细</a>
+    <a class="skip-link" href="#audit-proof">跳到单行核对</a>
     <p id="startup-status" role="status">正在读取维修核价工作区…</p>
     <main id="audit-main" tabindex="-1" inert>
-      <div class="mast">
-        <div>
-          <small><b>SS02</b> 车辆采购复核</small>
-          <h1>车辆维修合同核价</h1>
+      <header class="bar">
+        <div class="bar-inner">
+          <h1>
+            <svg class="brand" aria-hidden="true" viewBox="0 0 40 40" fill="none">
+              <rect width="40" height="40" rx="11" fill="#356bfa"/>
+              <path d="M9 9h15v20H9z" stroke="#b7d6ff" stroke-width="2.3" stroke-linejoin="round"/>
+              <path d="M15 14h16v18H15z" fill="white" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+              <path d="m19 23 3 3 6-7" stroke="#2456df" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+            <strong>一单查价</strong><span>车辆维修核价</span><small>SS02</small>
+          </h1>
+          <div class="workspace-tools">
+            <span id="workspace-status" role="status">正在读取工作区…</span>
+            <button type="button" id="retry-save" hidden>重试保存</button>
+            <button type="button" id="retry-originals" hidden>重试原件</button>
+          </div>
+          <nav class="toolbar" aria-label="单据操作">
+            <button type="button" id="open-kit" aria-haspopup="dialog" aria-label="套件试算" title="按套与按件试算"><i data-icon="math"></i>套件试算</button>
+            <button id="open-history" aria-label="历史版本" title="历史版本" aria-haspopup="dialog"><i data-icon="history"></i><span>历史版本</span></button>
+            <button id="export-audit" aria-label="导出核价明细" title="导出核价明细"><i data-icon="export"></i><span>导出核价明细</span></button>
+            <button id="repair-import" class="accent" aria-label="导入维修单与合同" aria-haspopup="dialog">
+              <i data-icon="upload"></i>导入<span>维修单与合同</span>
+            </button>
+          </nav>
         </div>
-        <div class="toolbar">
-          <button id="export-audit">导出核价明细</button>
-          <button id="sample">重载模拟单</button
-          ><button id="repair-import" class="accent">
-            <i aria-hidden="true"><svg
-  class="lucide lucide-files"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" />
-  <path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" />
-  <path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" />
-</svg></i>导入维修单与合同
-          </button>
-        </div>
-      </div>
-      <div class="workspace-tools">
-        <span id="workspace-status" role="status">正在读取工作区…</span>
-        <button type="button" id="retry-save" hidden>重试保存</button>
-        <button type="button" id="retry-originals" hidden>重试原件</button>
-        <button type="button" id="open-history">历史版本</button>
-      </div>
-      <div id="audit-summary" tabindex="-1" class="summary" aria-label="维修单核价摘要">
-        <div class="summary-total">
-          <div><small>首次报价 · 已匹配超价差额</small><b id="excess"></b><small id="latest-total" hidden></small></div>
-          <button id="open-review" type="button">预览异常核对单</button>
-        </div>
-        <button type="button" class="summary-filter" data-summary-filter="over" aria-controls="items"><small>超合同价</small><b id="over-count"></b></button>
-        <button type="button" class="summary-filter" data-summary-filter="pending" aria-controls="items"><small>需人工核实</small><b id="review-count"></b></button>
-        <button type="button" class="summary-filter" data-summary-filter="ok" aria-controls="items"><small>符合合同价</small><b id="ok-count"></b></button>
-      </div>
+      </header>
       <div class="desk">
-        <section class="list" id="audit-lines" tabindex="-1">
-          <header>
-            <h2>维修明细</h2>
-            <span id="remaining"></span>
-          </header>
-          <p id="source"></p>
-          <div class="line-search">
-            <label for="line-query">定位明细</label>
-            <div>
-              <input type="search" id="line-query" placeholder="配件名、规格或来源行" aria-controls="items">
-              <button type="button" id="clear-query" hidden>清除搜索</button>
+        <aside class="list" id="audit-lines" tabindex="-1" aria-labelledby="lines-title">
+          <section class="index-paper">
+            <header>
+              <h2 id="lines-title">维修明细</h2>
+              <button id="sample" title="重载模拟单"><i data-icon="refresh"></i>重载模拟单</button>
+            </header>
+            <p id="source"></p>
+            <button id="expand-source" type="button" aria-expanded="false" aria-controls="source" hidden>展开完整来源</button>
+            <div class="line-search">
+              <label for="line-query" class="sr-only">定位明细</label>
+              <i data-icon="search"></i>
+              <input type="search" id="line-query" placeholder="搜索配件、规格、合同或原行" aria-controls="items">
+              <button type="button" id="clear-query" aria-label="清除搜索" title="清除搜索" hidden><i data-icon="close"></i></button>
             </div>
-          </div>
-          <div class="filters" aria-label="筛选维修单结果">
-            <button data-filter="all">全部</button
-            ><button data-filter="over">超价</button
-            ><button data-filter="pending">待核实</button>
-            <button data-filter="ok">符合</button>
-            <span id="result-count" role="status"></span>
-          </div>
-          <div id="items"></div>
-        </section>
+            <div class="filters" aria-label="筛选维修单结果">
+              <button data-filter="all">全部</button>
+              <button data-filter="over">超价</button>
+              <button data-filter="pending">待核实</button>
+              <button data-filter="ok">符合</button>
+            </div>
+            <div id="items" aria-label="选择配件，方向键切换"></div>
+            <footer class="index-count"><span id="remaining"></span><span id="result-count" role="status"></span></footer>
+          </section>
+          <section id="audit-summary" tabindex="-1" class="summary" aria-label="维修单核价摘要">
+            <div class="summary-total">
+              <h2>全单首次差额</h2><b id="excess"></b>
+            </div>
+            <p id="latest-total" hidden></p>
+            <div class="summary-types">
+              <button type="button" data-summary-filter="over" aria-controls="items" title="全单超合同价"><span>超价</span><b id="over-count"></b></button>
+              <button type="button" data-summary-filter="pending" aria-controls="items" title="全单需人工核实"><span>待核</span><b id="review-count"></b></button>
+              <button type="button" data-summary-filter="ok" aria-controls="items" title="全单符合合同价"><span>符合</span><b id="ok-count"></b></button>
+            </div>
+            <div id="queue-summary" aria-label="未核实金额"><span id="queue-total"></span><span id="tax-totals" hidden></span></div>
+            <button id="open-review" type="button"><i data-icon="view"></i>预览异常核对单<i data-icon="right"></i></button>
+            <button type="button" id="open-replies" aria-haspopup="dialog"><i data-icon="replies"></i>补证与复报回填<i data-icon="right"></i></button>
+          </section>
+          <p id="review-code" hidden title="在历史版本中搜索此号可找回已保存的复核结果"></p>
+        </aside>
         <section id="audit-proof" tabindex="-1" class="proof" aria-label="维修单与合同证据">
-          <header>
-            <div class="selected-part">
-              <p id="part-meta"></p>
-              <h2 id="detail-title" tabindex="-1">配件核对</h2>
+          <header class="proof-head">
+            <div class="mobile-nav">
+              <button id="back-to-items" type="button" aria-label="返回明细"><i data-icon="list"></i>维修明细</button>
+              <button id="mobile-pending" type="button"></button>
             </div>
-            <span id="detail-state"></span>
-            <button id="back-to-items" type="button">返回明细</button>
+            <div id="part-art" aria-hidden="true"></div>
+            <div class="selected-part">
+              <div><h2 id="detail-title" tabindex="-1">配件核对</h2><span id="detail-state"></span></div>
+              <p id="part-meta"></p>
+            </div>
+            <div id="vehicle-strip" hidden>
+              <button id="open-vehicle" type="button" aria-haspopup="dialog" aria-label="查看本车维修记录" title="查看本车维修记录">
+                <i data-icon="car"></i><span id="vehicle-info"></span><i data-icon="jump"></i>
+              </button>
+            </div>
+            <div class="stepper" aria-label="切换当前结果中的明细">
+              <button id="prev-row" type="button" aria-label="上一行" title="上一行"><i data-icon="left"></i></button>
+              <span id="row-position"></span>
+              <button id="next-row" type="button" aria-label="下一行" title="下一行"><i data-icon="right"></i></button>
+            </div>
           </header>
           <article id="detail">
+            <div class="trace-slot">
+              <nav id="trace-bar" hidden aria-label="回到当前配件的依据">
+                <strong id="trace-part"></strong>
+                <button type="button" id="trace-quote"></button>
+                <button type="button" id="trace-rate"></button>
+              </nav>
+            </div>
+            <div class="desk-docs" id="desk-docs" data-side="quote" aria-label="单据逐行对照">
+              <div class="doc-tabs" role="tablist" aria-label="切换原行">
+                <button id="tab-quote" role="tab" aria-controls="desk-quote" aria-selected="true">维修报价 <span></span></button>
+                <button id="tab-rate" role="tab" aria-controls="desk-rate" aria-selected="false" tabindex="-1">合同价目 <span></span></button>
+              </div>
+              <section id="desk-quote" class="paper" aria-label="维修报价原行"></section>
+              <button id="recenter" type="button" aria-label="重新定位两侧原行" title="重新定位两侧原行"><i data-icon="link"></i></button>
+              <section id="desk-rate" class="paper" aria-label="合同价目原行"></section>
+            </div>
+            <p id="desk-location" class="sr-only" role="status"></p>
+            <button id="open-settlement" aria-haspopup="dialog" type="button">
+              <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+                <path d="M3 4h13v11H3zM3 20h13v8H3zM6 8h7M6 11h4M6 24h7M16 9h6v15h-6M22 16h7m-4-4 4 4-4 4"/>
+              </svg>
+              <strong>结算核对</strong><span id="settle-preview"></span><small id="settle-compare"></small><b id="settle-go"></b><i data-icon="right"></i>
+            </button>
             <section class="comparison" aria-label="本行核价">
-              <dl class="prices">
-                <div><dt>维修单价</dt><dd id="quoted-price"></dd></div>
-                <div><dt>匹配合同单价</dt><dd id="agreed-price"></dd></div>
-                <div><dt>单价差</dt><dd id="unit-delta"></dd></div>
-                <div><dt>本行超价差额</dt><dd id="line-excess"></dd></div>
-              </dl>
-              <strong id="formula"></strong>
-              <div id="vehicle-strip" hidden><span id="vehicle-info"></span><button id="open-vehicle" type="button" aria-haspopup="dialog">查看本车维修记录</button></div>
+              <div class="calc-head">
+                <h3><i data-icon="math"></i>差额复算</h3>
+                <span id="calc-basis"></span>
+                <a href="#evidence">查看核价依据<i data-icon="down"></i></a>
+              </div>
+              <div id="desk-delta">
+                <div class="price-grid">
+                <dl class="prices">
+                  <div><dt>维修单价</dt><dd id="quoted-price"></dd></div>
+                  <div><dt>合同单价</dt><dd id="agreed-price"></dd></div>
+                  <div><dt>单价差</dt><dd id="unit-delta"></dd></div>
+                  <div><dt>首次差额<span id="price-qty"></span></dt><dd id="line-excess"></dd></div>
+                </dl>
+                <dl id="revised-cell" hidden><dt>复报后差额</dt><dd id="revised-excess"></dd></dl>
+                </div>
+                <div id="calc-note"><strong id="formula"></strong><strong id="after-formula" hidden></strong></div>
+              </div>
               <div class="finding-line">
+                <span id="difference-key" hidden></span>
                 <p id="finding"></p>
-                <a href="#evidence">查看核价依据 ↓</a>
+                <p id="quote-trace" hidden></p>
+                <a href="#follow-up" id="ask-for-proof" hidden>记录待补材料<i data-icon="right"></i></a>
+                <a href="#requote-form" id="go-requote" hidden>登记复报<i data-icon="right"></i></a>
               </div>
             </section>
             <form id="requote-form" hidden>
-              <label for="requote-price">维修方复报价 <small>元 / <span id="requote-unit"></span></small></label>
-              <div><input id="requote-price" type="text" autocomplete="off" inputmode="decimal" maxlength="32" placeholder="新单价"><button type="submit">登记复报价</button><button type="button" id="clear-requote" hidden>撤销登记</button></div>
+              <div class="req-header">
+                <h3><i data-icon="replies"></i>维修方复报</h3>
+                <span id="draft-state" hidden>未登记 · 仅本页保留</span>
+                <button type="button" id="clear-requote" hidden>撤销登记</button>
+              </div>
+              <div class="req-entry">
+                <label for="requote-price" class="sr-only">维修方复报价</label>
+                <div class="currency-input">
+                  <span>¥</span><input id="requote-price" type="text" autocomplete="off" inputmode="decimal" maxlength="32" placeholder="复报单价">
+                  <small>元 / <span id="requote-unit"></span></small>
+                </div>
+                <input id="requote-source" aria-label="复报出处" autocomplete="off" maxlength="160" placeholder="复报出处，如回函号及行号">
+                <button type="submit" class="accent">登记复报价</button>
+              </div>
               <p id="requote-result" role="status"></p>
+              <details id="requote-log" hidden><summary></summary><ol></ol></details>
             </form>
+            <h3 id="evidence-title"><i data-icon="archive"></i>原件与核价依据</h3>
+            <p id="match-path"></p>
             <div class="documents" id="evidence" tabindex="-1" aria-label="维修单与合同原始依据">
               <section>
                 <div class="sheet-title">
@@ -230,6 +272,7 @@
                   <textarea id="follow-note" rows="2" placeholder="填写待补凭据或核实结论"></textarea>
                 </div>
               </div>
+              <div id="response-evidence" hidden></div>
               <p id="follow-hint">处置状态和备注随核价明细一起导出。</p>
             </section>
           </article>
@@ -241,26 +284,162 @@
       </div>
       <div id="originals" class="workspace-tools" aria-label="当前单据原件"></div>
       <p class="foot">
-        按同一车型组、币种与计价口径核对；未确定规格、目录外及重复疑点由采购复核。
+        永联 · 社会服务事业部　扩展 SS02 · 原表无直接对应行。请按同一车型组、币种及计价口径核价。差额变化不代表已节省，合同责任与处置由人工裁定。
       </p>
     </main>
     <section id="review-sheet" aria-labelledby="review-title">
       <nav class="review-actions" aria-label="核对单预览">
+        <strong id="reading-revision" hidden></strong>
         <button type="button" id="close-review">返回核价</button>
+          <button type="button" id="history-csv" hidden>下载该版明细</button>
+        <label><input id="review-all" type="checkbox"> 包含符合行</label>
         <button type="button" id="print-review" class="accent">打印 / 另存 PDF</button>
       </nav>
+      <details id="pack-panel">
+        <summary>下载内部复核包 · 全单及原件</summary>
+        <p>含离线复核表、明细 CSV、原件索引和校验清单。整份原件含合同价、内部记录或未登记的回函内容，请勿作为询价表外发。</p>
+        <p id="pack-plan"></p>
+        <button type="button" id="download-pack">核验原件并下载 ZIP</button>
+        <p id="pack-status" role="status"></p>
+      </details>
       <article class="review-paper">
         <header>
+            <p id="review-history" hidden></p>
           <h1 id="review-title" tabindex="-1">车辆维修异常核对单</h1>
           <p id="review-document"></p>
+          <p id="review-refs"></p>
         </header>
         <div class="review-total"><span>首次报价 · 已匹配超价差额</span><strong id="review-amount"></strong></div>
         <p id="review-latest" hidden></p>
+        <p id="review-queue"></p>
+        <p id="review-tax" hidden></p>
         <p id="review-counts"></p>
-        <p class="amount-basis">金额口径（人民币元）：按相同税费口径与计价单位核对。逐行用高于合同的单价差乘以维修数量，四舍五入到分，再合计。低价行不抵扣，人工待核行不计入。</p>
+        <p class="amount-basis">金额以人民币元列示。按同税口径与单位逐行计算，高于合同的单价差乘以维修数量，四舍五入到分后合计。低价行不抵扣，人工待核行不计入。未复报沿用首次价，已核实仍保留在全单中。价差变化不代表已节省。</p>
         <div id="review-lines"></div>
       </article>
     </section>
+    <dialog id="settle-dialog" aria-labelledby="settle-heading">
+      <header>
+        <div><h2 id="settle-heading">结算核对</h2><p id="settle-part"></p></div>
+        <button id="settle-close">关闭</button>
+      </header>
+      <div class="st-scroll">
+        <section class="st-find" aria-label="结算数量对照">
+          <div class="st-scale">
+            <div><span>委托含追加</span><div><i id="st-order"></i><i id="st-extra"></i></div><b id="st-a"></b></div>
+            <div><span>完工验收</span><div><i id="st-received"></i></div><b id="st-b"></b></div>
+            <div><span>结算合计</span><div><i id="st-covered"></i><i id="st-missing"></i></div><b id="st-c"></b></div>
+          </div>
+          <div class="st-answer" role="status">
+            <h3 id="settle-title"></h3><strong id="settle-value"></strong><p id="settle-why"></p>
+            <button type="button" id="settle-warranty">试算质保与价差</button><small id="settle-warranty-note"></small>
+          </div>
+        </section>
+        <p id="settle-math"></p>
+        <details class="st-ref"><summary id="settle-source"></summary><p id="settle-trace"></p></details>
+        <section class="st-proof">
+          <div class="st-caption"><h3>01　委托与验收</h3><small>数量按原单位录入，不从报价推定</small></div>
+          <div class="st-pairs">
+            <div><label>委托单原行<input id="settle-order" maxlength="120" placeholder="单号及行号"></label><label>委托量<input id="settle-allowed" inputmode="numeric" maxlength="8"></label></div>
+            <div><label>追加单原行<input id="settle-change" maxlength="120" placeholder="有追加时必填"></label><label>追加量<input id="settle-extra" inputmode="numeric" maxlength="8"></label></div>
+            <div><label>验收单原行<input id="settle-receipt" maxlength="120" placeholder="单号及行号"></label><label>验收量<input id="settle-received" inputmode="numeric" maxlength="8"></label></div>
+          </div>
+        </section>
+        <section class="st-bills">
+          <div class="st-caption">
+            <h3>02　结算拆行</h3>
+            <div class="st-tools">
+              <button id="settle-template">下载模板</button>
+              <button id="settle-import">导入 CSV</button>
+              <input type="file" id="settle-file" accept=".csv" hidden>
+              <button id="settle-add">＋ 手录一行</button>
+            </div>
+          </div>
+          <p id="settle-message" role="alert"></p>
+          <div class="st-scope">
+            <label>本项应有行数<input id="settle-expected" inputmode="numeric" maxlength="2" placeholder="对原件"></label>
+            <label><input type="checkbox" id="settle-same">已对照原件确认同车、同工单、同范围及同一核价日，均为人民币</label>
+          </div>
+          <div id="settle-lines"></div>
+          <p id="settle-empty">尚未录入。按本配件的结算原件逐行手录，或下载模板后导入。每项最多 50 行。</p>
+        </section>
+        <p class="st-note">按本项录入范围核对。仅保存字段和手填出处，原件请另存。缺证金额不计入超价，不代表节省或应扣款。</p>
+      </div>
+      <footer>
+        <button id="settle-reset">复位演练</button>
+        <button id="settle-jump" title="返回结算对照"></button>
+        <span id="settle-status" role="status"></span>
+        <button id="settle-save">保存核对</button>
+        <button class="accent" id="settle-export">导出本项 CSV</button>
+      </footer>
+    </dialog>
+    <dialog id="kit-dialog" aria-labelledby="kit-heading">
+      <header>
+        <div><h2 id="kit-heading">套件试算</h2><p id="kit-context"></p></div>
+        <button type="button" id="kit-close">关闭</button>
+      </header>
+      <div class="kit-body">
+        <section class="kit-decision" aria-live="polite">
+          <h3 id="kit-verdict"></h3>
+          <p id="kit-explain"></p>
+          <div id="kit-metrics"></div>
+          <p id="kit-baseline"></p>
+        </section>
+        <div class="kit-fields">
+          <label>合同套件 · 原行<select id="kit-rate"></select></label>
+          <label>报价套数<input id="kit-sets" inputmode="numeric" maxlength="12"></label>
+          <label>清单应有行数<input id="kit-expected" inputmode="numeric" maxlength="6"></label>
+          <p id="kit-source"></p>
+          <label>人工换算依据 · 核对车型、税费和工时范围后填写<input id="kit-basis" maxlength="240" placeholder="如装箱单编号、页码和适用范围"></label>
+          <label>同范围复报出处<input id="kit-reply" maxlength="160" placeholder="回函编号及版本"></label>
+        </div>
+        <div class="kit-title"><h3>逐项核对</h3><span id="kit-counts"></span></div>
+        <div id="kit-lines"></div>
+        <div class="kit-actions">
+          <button type="button" id="kit-add">＋ 添加部件</button>
+          <button type="button" id="kit-reset"></button>
+        </div>
+        <p class="kit-note">每行对应一条报价原行。复报沿用同一规格和数量，未变价也需填入。试算不改合同、不计入全单，差额不等于节省。</p>
+      </div>
+      <footer>
+        <span id="kit-status" role="status"></span>
+        <button type="button" id="kit-save">保存试算</button>
+        <button type="button" class="accent" id="kit-export">导出复核 CSV</button>
+      </footer>
+    </dialog>
+    <template id="kit-row">
+      <section class="kit-row">
+        <div class="kit-grid">
+          <label>报价原行<select data-field="index"></select></label>
+          <label>清单部件<input data-field="name" maxlength="150"></label>
+          <label>清单规格<input data-field="spec" maxlength="150"></label>
+          <label>每套件数<input data-field="per" inputmode="numeric" maxlength="12"></label>
+          <label>复报元 / 件<input data-field="revised" inputmode="decimal" maxlength="24"></label>
+          <button type="button" class="kit-remove">移除</button>
+        </div>
+        <div class="kit-ref"><span></span><button type="button">定位原行</button></div>
+        <p class="kit-line-result"></p>
+      </section>
+    </template>
+    <dialog id="reply-dialog" aria-labelledby="reply-heading">
+      <header><h2 id="reply-heading">补证与复报回填</h2><button type="button" id="close-replies">关闭</button></header>
+      <div class="reply-body">
+        <p>只列全单未核实的异常行。回填表不带合同底价、内部备注、车号和原件名。请检查配件文字后再决定如何使用，页面不会发送消息。</p>
+        <div class="reply-tools">
+          <button type="button" id="download-request">下载回填表</button>
+          <button type="button" id="read-replies">读取已填 CSV</button>
+          <input type="file" id="reply-file" accept=".csv" hidden>
+        </div>
+        <p class="reply-help">用 UTF-8 CSV，仅填写最后三列「复报单价」「补充说明」「回函编号」。存疑行只填说明与编号。每次回填后请重新下载，旧码不重复使用。</p>
+        <p role="status" id="reply-message"></p>
+        <div id="reply-preview"></div>
+      </div>
+      <footer>
+        <button type="button" id="reply-reset" hidden>返回待办</button>
+        <label><input type="checkbox" id="reply-all"> 全选可用行</label>
+        <button type="button" class="accent" id="reply-apply" hidden>登记勾选行</button>
+      </footer>
+    </dialog>
     <dialog id="vehicle-history" aria-labelledby="vehicle-heading">
       <header><h2 id="vehicle-heading">本车维修记录</h2><button id="vehicle-close" type="button">关闭</button></header>
       <div class="vehicle-body"><p id="vehicle-context"></p><p id="vehicle-message" role="status"></p><div id="vehicle-records"></div></div>
@@ -269,7 +448,9 @@
       <header><h2 id="history-heading">维修核价历史</h2><button id="history-close">关闭</button></header>
       <div class="history-body">
         <label for="history-versions">保存版本</label>
-        <select id="history-versions"></select>
+          <select id="history-versions" aria-describedby="history-selection"></select>
+          <div id="history-selection" aria-live="polite" hidden></div>
+          <button id="history-preview" type="button" class="accent" disabled>只读查看</button>
         <button id="history-restore" disabled>恢复为当前单</button>
         <p id="history-message" role="status"></p>
       </div>

@@ -47,6 +47,7 @@ export async function workspaceAddress(request) {
 
 export function initialize(sql) {
   sql("CREATE TABLE IF NOT EXISTS revisions (revision INTEGER PRIMARY KEY, operation TEXT UNIQUE NOT NULL, label TEXT NOT NULL, at TEXT NOT NULL, size INTEGER NOT NULL)");
+  sql("CREATE TABLE IF NOT EXISTS view_bases (revision INTEGER PRIMARY KEY, content_revision INTEGER NOT NULL)");
   sql("CREATE TABLE IF NOT EXISTS files (id TEXT PRIMARY KEY, name TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL)");
   sql("CREATE TABLE IF NOT EXISTS parts (owner TEXT NOT NULL, seq INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY(owner, seq)) WITHOUT ROWID");
   sql("CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY CHECK(id=1), bytes INTEGER NOT NULL)");
@@ -73,6 +74,14 @@ function getParts(sql, owner, size) {
 
 export async function serveWorkspace(request, route, sql, transaction) {
   const latest = () => sql("SELECT coalesce(max(revision),0) AS n FROM revisions")[0].n;
+  // A view always points directly to a complete immutable snapshot in this
+  // workspace. Never accept an arbitrary content revision from the client.
+  const baseOf = revision => sql("SELECT content_revision FROM view_bases WHERE revision=?", revision)[0]?.content_revision;
+  function readState(revision) {
+    const [row] = sql("SELECT size FROM revisions WHERE revision=?", revision);
+    if (!row) throw new RequestError(404, "找不到该处理记录");
+    return JSON.parse(decoder.decode(getParts(sql, "r:" + revision, row.size)));
+  }
   if (request.method === "GET" && route === "history") {
     const params = new URL(request.url).searchParams;
     const query = (params.get("q") ?? "").trim();
@@ -90,20 +99,26 @@ export async function serveWorkspace(request, route, sql, transaction) {
   }
   if (request.method === "GET" && (route === "snapshot" || route.startsWith("history/"))) {
     const revision = route === "snapshot" ? latest() : Number(route.slice(8));
-    if (!revision) return json({ revision: 0, state: null });
-    const [row] = sql("SELECT size FROM revisions WHERE revision=?", revision);
-    if (!row) return json({ error: "找不到该处理记录" }, 404);
-    const state = JSON.parse(decoder.decode(getParts(sql, "r:" + revision, row.size)));
-    return json({ revision, state });
+    const base = revision && baseOf(revision);
+    const state = revision ? readState(revision) : null;
+    const result = json({ revision, state:base ? {...readState(base), ...state} : state });
+    result.headers.set("X-Workspace-View", "1");
+    return result;
   }
   if (request.method === "POST" && route === "snapshot") {
     let body;
     try { body = JSON.parse(decoder.decode(await readBody(request, 4 * MiB))); }
     catch (e) { if (e instanceof RequestError) throw e; throw new RequestError(400, "工作记录格式不正确"); }
+    const view = body?.view;
+    if (view !== undefined && (!view || typeof view !== "object" || Array.isArray(view) ||
+        body.state !== undefined || !body.base || Object.keys(view).some(key => !["selected","filter","query"].includes(key)) ||
+        !Number.isSafeInteger(view.selected) || view.selected < -1 ||
+        !["all","over","pending","ok"].includes(view.filter) || typeof view.query !== "string"))
+      throw new RequestError(400, "定位记录字段不完整");
     if (!body || !Number.isSafeInteger(body.base) || body.base < 0 || !uuid.test(body.operation) ||
-        !body.state || typeof body.state !== "object" || Array.isArray(body.state) ||
+        (!view && (!body.state || typeof body.state !== "object" || Array.isArray(body.state))) ||
         typeof body.label !== "string" || body.label.length > 180) throw new RequestError(400, "工作记录字段不完整");
-    const data = encoder.encode(JSON.stringify(body.state));
+    const data = encoder.encode(JSON.stringify(view ?? body.state));
     const revision = transaction(() => {
       const [previous] = sql("SELECT revision FROM revisions WHERE operation=?", body.operation);
       if (previous) return previous.revision;
@@ -111,6 +126,7 @@ export async function serveWorkspace(request, route, sql, transaction) {
       if (body.base !== current) throw new RequestError(409, "另一页面已更新，请刷新后继续，数据库已保留先前记录");
       const revision = current + 1;
       sql("INSERT INTO revisions VALUES(?,?,?,?,?)", revision, body.operation, body.label, new Date().toISOString(), data.length);
+      if (view) sql("INSERT INTO view_bases VALUES(?,?)", revision, baseOf(current) ?? current);
       saveParts(sql, "r:" + revision, data);
       return revision;
     });

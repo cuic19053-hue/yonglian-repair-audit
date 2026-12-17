@@ -6,8 +6,10 @@ import {
 
 const repairHeader = ["配件名称", "规格", "单位", "数量", "维修单价"];
 const contractHeader = ["配件名称", "规格", "单位", "合同单价", "别名"];
-const quote = { name: "蓄电池", spec: "A-01", unit: "块", qty: 2, price: 520, source: "报价 第2行" };
-const rate = { name: "蓄电池", spec: "A-01", unit: "块", price: 480, aliases: ["主电池"], source: "合同 第2行" };
+const rawQuote = { name: "蓄电池", spec: "A-01", unit: "块", qty: 2, price: 520, source: "报价 第2行" };
+const rawRate = { name: "蓄电池", spec: "A-01", unit: "块", price: 480, aliases: ["主电池"], source: "合同 第2行" };
+const quote = { ...rawQuote, asOf: "2026-11-24", tax: "含税" };
+const rate = { ...rawRate, start: "2026-01-01", end: "2026-12-31", tax: "含税" };
 const check = (changes = {}, contracts = [rate]) => auditRepair([{ ...quote, ...changes }], contracts)[0];
 
 function uncertain(result, status, candidates) {
@@ -48,17 +50,19 @@ test("UTF-8 CSV cells and typed XLSX cells yield the same items with physical ro
     ["备注", "维修单价（元）", "\uFEFF 配件名称 ", "数量", "单位", "规格"],
     [null, null], [], ["", " 520.00 ", " 蓄电池 ", "02.00", "块", "A-01"],
   ], "报价.csv");
-  assert.deepEqual(repair, { ...quote, source: "报价.csv 第4行" });
+  assert.deepEqual(repair, { ...rawQuote, source: "报价.csv 第4行" });
   assert.deepEqual(parseRepairTable([repairHeader, ["蓄电池", "A-01", "块", 2, 520]], "报价.xlsx"), [
     { ...repair, source: "报价.xlsx 第2行" },
   ]);
   const [contract] = parseContractTable([
     contractHeader, [], ["蓄电池", "A-01", "块", 480, "主电池；备用件、乙,\n甲"],
   ], "合同.xlsx");
-  assert.deepEqual(contract, { ...rate, aliases: ["主电池", "备用件", "乙", "甲"], source: "合同.xlsx 第3行" });
-  assert.equal(auditRepair([repair], [contract])[0].match, contract);
+  assert.deepEqual(contract, { ...rawRate, aliases: ["主电池", "备用件", "乙", "甲"], source: "合同.xlsx 第3行" });
+  uncertain(auditRepair([repair], [contract])[0], "review", [contract]);
+  const supplemented = { ...rate, ...contract };
+  assert.equal(auditRepair([{ ...quote, ...repair }], [supplemented])[0].match, supplemented);
   const noAliases = parseContractTable([contractHeader.slice(0, 4), ["蓄电池", 12, "块", "0.00"]], "合同.csv");
-  assert.deepEqual(noAliases[0], { ...rate, spec: "12", price: 0, aliases: [], source: "合同.csv 第2行" });
+  assert.deepEqual(noAliases[0], { ...rawRate, spec: "12", price: 0, aliases: [], source: "合同.csv 第2行" });
 });
 
 test("missing, swapped and conflicting headers cannot silently select a price or quantity", () => {
@@ -122,7 +126,7 @@ test("duplicate quotes are reviewed on every occurrence, including canonical/ali
   const another = { ...rate, spec: "B-01" };
   for (const name of [" 蓄电池 ", "主电池"]) {
     const [first, differentSpec, last] = auditRepair([
-      quote, { ...quote, spec: "B-01" }, { ...quote, name, qty: 3, price: 550, source: "报价 第4行" },
+      quote, { ...quote, spec: "B-01", source: "报价 第3行" }, { ...quote, name, qty: 3, price: 550, source: "报价 第4行" },
     ], [rate, another]);
     uncertain(first, "review", [rate]);
     uncertain(last, "review", [rate]);
@@ -173,7 +177,7 @@ test("audit is repeatable on frozen rows and returns original evidence objects",
   const contract = Object.freeze({ ...rate, aliases: Object.freeze(["主电池"]) });
   const contracts = Object.freeze([contract]);
   const bbox = Object.freeze({ x: 0.1, y: 0.2, w: 0.8, h: 0.1 });
-  const repairs = Object.freeze([Object.freeze({ ...quote, bbox }), Object.freeze({ ...quote, spec: "C" })]);
+  const repairs = Object.freeze([Object.freeze({ ...quote, bbox }), Object.freeze({ ...quote, spec: "C", source: "报价 第3行" })]);
   const first = auditRepair(repairs, contracts);
   const second = auditRepair(repairs, contracts);
   assert.deepEqual(first, second);

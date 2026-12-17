@@ -30,6 +30,7 @@ export function openWorkspace(area, onStatus = () => {}) {
   let blocked = false;
   let retryTimer;
   let initialized = false;
+  let viewSupported = false;
 
   const status = text => onStatus(text);
   async function call(path, init = {}) {
@@ -88,7 +89,9 @@ export function openWorkspace(area, onStatus = () => {}) {
     async load() {
       status("正在读取工作区…");
       try {
-        const latest = await details("snapshot");
+        const response = await call("snapshot");
+        viewSupported = response.headers.get("X-Workspace-View") === "1";
+        const latest = await response.json();
         revision = latest.revision;
         if (!initialized) {
           let pending;
@@ -113,12 +116,16 @@ export function openWorkspace(area, onStatus = () => {}) {
         return latest.state;
       } catch (error) { status("无法恢复 · " + error.message); throw error; }
     },
-    async save(state, label = "更新工作记录") {
+    canSaveView() {
+      return viewSupported && initialized && !blocked && revision > 0 && queue.every(op => op.view);
+    },
+    async save(state, label = "更新工作记录", view) {
       if (!initialized || blocked) {
         const error = Error(blocked ? "另一页面已更新，请刷新后继续" : "尚未读到工作区，请刷新后重试");
         status("未保存 · " + error.message); throw error;
       }
-      queue.push({ state: JSON.parse(JSON.stringify(state)), label: String(label).slice(0,180), operation: crypto.randomUUID() });
+      const payload = view ? {view:{...view}} : {state:JSON.parse(JSON.stringify(state))};
+      queue.push({ ...payload, label: String(label).slice(0,180), operation: crypto.randomUUID() });
       writeJournal();
       status("正在保存…");
       return flush();

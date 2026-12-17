@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>一单查价 · 审阅台截图与实操录像</title>
+<style>
+:root{font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;color:#142540;background:#eff4fb}
+*{box-sizing:border-box}
+body,h1,h2,p,figure{margin:0}
+[hidden]{display:none!important}
+header{background:#13243f;color:white}
+header>div,main{width:min(1552px,95%);margin:auto}
+header>div,nav,.tabs,.tools,.stats,.entry,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header>div{min-height:60px;padding:10px 0}
+header b{font-size:19px;letter-spacing:.03em}
+header small{color:#d5dfef;margin-left:auto}
+header svg{width:32px;height:32px}
+h1{font-size:clamp(22px,2.4vw,31px);letter-spacing:.01em;line-height:1.35}
+h2{font-size:18px}
+.entry{justify-content:space-between;padding:22px 0 18px}
+.entry p{font-size:14px;margin-top:5px;color:#516783}
+.stats{gap:20px}
+.stats b{font-size:23px;display:block;color:#bd3b18}
+.stats b:last-of-type{color:#006955}
+.stats span{font-size:13px;font-weight:500;vertical-align:3px;margin-right:7px}
+button,select,a{font:inherit;color:#2454bc}
+button,select{cursor:pointer;min-height:38px;border-radius:8px;padding:6px 12px;border:1px solid #cedaed;background:white}
+button:hover,select:hover{border-color:#3066d1}
+button[aria-pressed=true]{background:#245ad5;border-color:#245ad5;color:white;font-weight:600}
+button:disabled{cursor:default;opacity:.45}
+button:focus-visible,a:focus-visible,video:focus-visible,select:focus-visible{outline:3px solid #4c85ff;outline-offset:3px}
+a{text-underline-offset:4px}
+main{padding-bottom:22px}
+section{background:#fff;border:1px solid #dce5f2;border-radius:16px;box-shadow:0 4px 18px #203f6d09;overflow:hidden}
+.tools{padding:14px 18px;justify-content:space-between;border-bottom:1px solid #dce5f2}
+.tabs{gap:6px}
+.panel{display:grid;grid-template-columns:minmax(0,1fr) 265px;align-items:stretch}
+figure{background:#e4ecf8;padding:12px;min-width:0}
+figure a,figure{display:grid;place-items:center}
+figure a{width:100%}
+img,video{display:block;max-width:100%;max-height:min(74vh,940px);border-radius:6px;box-shadow:0 3px 12px #182d481f;background:white}
+video{width:100%}
+figure[data-side=phone] video{width:auto}
+aside{padding:20px 18px}
+nav{flex-direction:column;align-items:stretch;gap:6px;margin-block:14px}
+nav button{display:flex;align-items:center;gap:13px;text-align:left;border:0;color:#253958;padding:9px 11px;background:#f5f8fc;line-height:1.4}
+nav button b{font:600 13px "Segoe UI",Arial;color:#60799c}
+nav button[aria-pressed=true]{background:#edf3ff;color:#1b4abf;box-shadow:inset 3px 0 0 #2864ee}
+nav button[aria-pressed=true] b{color:inherit}
+nav button:enabled:hover{background:#e9f1ff}
+aside p{font-size:14px;color:#53657f;overflow-wrap:anywhere}
+#full{display:inline-block;margin-top:14px}
+footer{justify-content:space-between;font-size:13px;color:#576d89;padding:18px 0}
+footer div{display:flex;gap:17px;flex-wrap:wrap}
+@media(max-width:900px){
+ .panel{grid-template-columns:1fr}
+ aside{display:contents}
+ aside h2{display:none}
+ nav{order:-2;flex-flow:row nowrap;gap:5px;overflow:auto;margin:0;padding:10px}
+ nav button{font-size:14px;flex:none;padding:7px 10px}
+ nav button b{display:none}
+ aside p{padding:12px 14px 0}
+ #full{margin:6px 14px 12px}
+}
+@media(max-width:600px){
+ header>div,main{width:94%}
+ header>div{gap:7px;font-size:14px}
+ header small{font-size:11px}
+ .entry{padding-block:14px 10px}
+ .entry p{font-size:13px}
+ .stats{gap:12px}
+ .stats b{font-size:20px}
+ .tools{padding:10px;gap:6px}
+ .tools select,.tools button{font-size:14px;padding-inline:9px}
+ .tools select{width:100%}
+ .tabs{width:100%;display:grid;grid-template-columns:repeat(2,1fr)}
+ figure{padding:6px}
+ footer{padding:12px 3px}
+}
+</style>
+<header><div>
+<svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#356bfa"/><path d="M9 9h15v20H9z" stroke="#b7d6ff" stroke-width="2"/><path d="M15 14h16v18H15z" fill="white"/><path d="m19 23 3 3 6-7" stroke="#2456df" stroke-width="2.6" stroke-linecap="round"/></svg>
+<b>一单查价</b>　画面复核<small>扩展 SS02 · 合成演练</small></div></header>
+<main>
+<div class="entry">
+<div><h1>两块蓄电池的复报价差</h1><p>报价 520 元，合同 480 元，复报 490 元。待核行单列，差额变化不代表实际节省。</p></div>
+<div class="stats"><b><span>首次差额</span>¥80.00</b>→<b><span>复报后差额</span>¥20.00</b></div>
+</div>
+<section aria-label="浏览器实测画面">
+<div class="tools">
+<select id="side" aria-label="选择窗口"><option value="desktop">桌面　1440 × 900</option><option value="phone">手机模拟　390 × 844</option><option value="compact">笔记本　1280 × 720</option></select>
+<div class="tabs" role="group" aria-label="查看方式"><button data-view="before">改前截图</button><button data-view="current">改后截图</button><button data-view="video">操作录像</button><button data-view="retry">异常复测</button></div>
+</div>
+<div class="panel">
+<figure>
+<a title="打开原尺寸截图" href="desktop-home.png" target="_blank" rel="noopener" id="picture"><img src="desktop-home.png" alt="桌面首屏"></a>
+<video controls playsinline hidden preload="metadata" aria-label="浏览器实际操作录像"></video>
+</figure>
+<aside>
+<h2 id="label">核对步骤</h2>
+<nav id="chapters" aria-label="核对步骤"></nav>
+<p id="tip" role="status"></p>
+<a id="full" href="desktop-home.png" target="_blank" rel="noopener">查看原尺寸截图 ↗</a>
+</aside>
+</div>
+</section>
+<footer><div><a id="first-csv" href="desktop.csv" download>桌面 CSV</a><a id="second-csv" href="phone.csv" download>手机 CSV</a><a href="desktop.webm" download>桌面录像</a><a href="phone.webm" download>手机录像</a><a href="checks.json" target="_blank" rel="noopener">测量记录</a></div>
+<span>Windows Chrome · 仅用模拟资料 · 原表无直接对应行</span></footer>
+</main>
+<script>
+const times={"desktop":{"home":0.995,"pending":2.013,"alias":3.055,"photo":4.747,"contract":6.302,"draft":8.245,"submitted":9.309,"after":10.281,"handoff":12.028,"history":13.206,"restored":15.869,"long-start":17.097,"browse":18.047,"recenter":19.043,"long":20.77},"phone":{"home":0.995,"rate":1.877,"pending":2.871,"photo":5.393,"draft":7.862,"submitted":8.905,"after":9.834,"handoff":11.489,"history":12.693,"restored":15.404,"long-start":16.633,"long-rate":17.628,"long":19.346}};
+const details={
+ home:["报价与合同","内置单据有 4 行。蓄电池两边都在第 2 行，含税，每块相差 40 元。"],
+ pending:["规格待核","空气滤芯的报价规格是 AF-20，合同写 AF-10。原行和候选保留，无法确定的差额留空。"],
+ photo:["原图定位","模拟维修单的橙色框指向当前行。本例没有运行照片识别。"],
+ submitted:["登记复报","两块蓄电池复报 490 元，按（490 − 480）× 2 可复算出 20 元。手填出处没有回函附件。"],
+ after:["复报后首屏","返回页面顶部，查看首次差额与复报后差额。原报价及合同仍可追查。"],
+ handoff:["交接单","工作区刷新后，再按 Alt + J 打开交接单核对待办。"],
+ restored:["只读历史","合成复核单先滚至 480 像素，关闭后重开同一版，桌面和手机模拟均回到原位置。"],
+ "long-start":["倒序长单","换用 47 行合成样例。报价第 2 行的蓄电池对应合同第 57 行。预览页序与文件行号分别保留。"],
+ "long-rate":["合同第 57 行","在手机合同标签核对倒序价目，报价标签仍显示第 2 行。"],
+ recenter:["翻页后回找","先向前翻一页，再点两侧中间的定位按钮，回到报价第 2 行和合同第 57 行。"],
+ long:["跨行切换","后视镜的报价在第 4 行，合同在第 55 行。"],
+ invalid:["小数位错误","输入 490.001 元尝试登记。页面拒绝三位小数，当前差额仍为 80 元，未登记出处不写入复核表。"],
+ corrected:["纠正后登记","改为 490 元后登记。首次和现差额分别为 80、20 元。整单复核号更新，其他 11 行的业务字段保持原值。"],
+ unit:["盒与件","密封圈按盒报价，合同按件计价。先补证，不自动换算包装。"],
+ overlap:["有效期交叠","水泵的两份合同均覆盖基准日。查看第二个候选后仍需人工核定，不计入差额。"],
+ tax:["税口径不明","前灯的报价税口径不明，合同为含税。请先补同口径的计价依据。"],
+ decimal:["金额冲突","起动机单价 5200 元，一件的原单行金额却为 520 元。误读小数点只是一种可能，需查原件。"],
+ other:["排除旧版本","机油滤芯第 12 行的 50 元已过期。差额复算使用有效的第 13 行 65 元，单价差为 0。"],
+ outside:["目录外","雨刷连杆没有可查的合同原行，等待补充依据。"]
+};
+const $=s=>document.querySelector(s);
+const side=$("#side"),nav=$("#chapters"),movie=$("video"),picture=$("#picture"),full=$("#full");
+let mode="current",scene="home";
+if(innerWidth<700)side.value="phone";
+function chapters(){
+ if(side.value==="compact")return mode==="before"?["home"]:["home","after"];
+ if(mode==="retry")return ["invalid","corrected","unit","overlap","tax","decimal","other","outside"];
+ const common=["home","pending","submitted","after","handoff"];
+ if(mode==="before")return common;
+ return Object.keys(details).filter(key=>Object.hasOwn(times[side.value],key));
+}
+function sceneInfo(){
+ $("#tip").textContent=details[scene][1];
+ for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.scene===scene));
+}
+function selectScene(key,play=false){
+ scene=key;
+ const prefix=(mode==="before"?"before/":mode==="retry"?"retry/":"")+side.value;
+ if(mode==="video"){
+   const url=prefix+".webm";
+   if(movie.getAttribute("src")!==url){
+     movie.poster=prefix+"-home.png";
+     movie.src=url;
+   }
+   movie.currentTime=key==="home"?0:Math.max(0,times[side.value][key]-.85);
+   if(play)movie.play().catch(()=>$("#tip").textContent="可点视频控件播放，或在下方下载录像。");
+   full.href=url;
+   full.textContent="单独打开录像 ↗";
+ }else{
+   const url=prefix+"-"+scene+".png";
+   $("#picture img").alt=side.selectedOptions[0].text+" · "+(mode==="before"?"改前":mode==="retry"?"模拟 A":"改后")+" · "+details[key][0];
+   full.href=picture.href=$("#picture img").src=url;
+   full.textContent="查看原尺寸截图 ↗";
+ }
+ sceneInfo();
+}
+function render(play=false){
+ movie.pause();
+ const compact=side.value==="compact";
+ if(compact&&["video","retry"].includes(mode))mode="current";
+ const video=mode==="video";
+ const retry=mode==="retry";
+ $("figure").dataset.side=side.value;
+ movie.hidden=!video;
+ picture.hidden=video;
+ $("#label").textContent=video?"跳到录像片段":retry?"模拟 A · 12 行":"核对步骤";
+ $("#first-csv").textContent=retry?"未登记时 CSV":"桌面 CSV";
+ $("#second-csv").textContent=retry?"纠正后 CSV":"手机 CSV";
+ $("#first-csv").href=retry?"retry/"+side.value+"-before.csv":(mode==="before"?"before/":"")+"desktop.csv";
+ $("#second-csv").href=retry?"retry/"+side.value+"-after.csv":(mode==="before"?"before/":"")+"phone.csv";
+ for(const b of document.querySelectorAll("[data-view]")){
+   b.setAttribute("aria-pressed",String(mode===b.dataset.view));
+   b.disabled=compact&&["video","retry"].includes(b.dataset.view);
+ }
+ const available=chapters();
+ if(!available.includes(scene))scene=available[0];
+ nav.replaceChildren(...available.map((key,i)=>{
+   const b=document.createElement("button"),n=document.createElement("b");
+   n.textContent=String(i+1).padStart(2,"0");
+   b.append(n,details[key][0]);b.dataset.scene=key;
+   b.onclick=()=>selectScene(key,true);
+   return b;
+ }));
+ selectScene(scene,play);
+}
+movie.ontimeupdate=()=>{
+ if(mode!=="video"||movie.seeking||movie.readyState<2)return;
+ const keys=chapters();
+ const key=keys.filter(k=>times[side.value][k]-.85<=movie.currentTime).at(-1)||"home";
+ if(scene!==key){scene=key;sceneInfo()}
+};
+side.onchange=()=>render();
+for(const b of document.querySelectorAll("[data-view]"))b.onclick=()=>{
+ mode=b.dataset.view;
+ render(mode==="video");
+};
+render();
+</script>
+</html>

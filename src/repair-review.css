@@ -1,5 +1,5 @@
 #review-sheet { display: none; }
-body.reviewing > :not(#review-sheet) { display: none; }
+body.reviewing > :not(#review-sheet,yl-handoff) { display: none; }
 .reviewing #review-sheet {
   display: block;
   margin: 0 auto;
@@ -7,12 +7,20 @@ body.reviewing > :not(#review-sheet) { display: none; }
   max-width: 850px;
   overflow-wrap: anywhere;
 }
-.review-actions { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.review-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.review-actions label { font-size: 14px; cursor: pointer; }
+.review-actions input { width: 17px; height: 17px; accent-color: #813d37; vertical-align: middle; }
+#pack-panel { margin-bottom: 14px; padding: 9px 12px; border: 1px solid var(--line); background: #fffaf2; font-size: 14px; line-height: 1.6; }
+#pack-panel summary { cursor: pointer; color: #79372f; font-weight: 650; }
+#pack-panel p:not(:empty) { margin: 6px 0; }
+#pack-status { color: #74342c; }
+#review-refs, .review-line-title small { color: #6c5341; font-size: 12px; }
 .review-paper {
   background: white; border: 1px solid var(--line);
   padding: clamp(16px, 4vw, 40px); line-height: 1.5;
 }
 .review-paper header { border-top: 4px solid #214642; padding-top: 12px; }
+#review-history { color: #783921; font-size: 14px; font-weight: 650; margin-bottom: 6px; }
 .review-paper h1 { font-size: clamp(24px, 3vw, 32px); }
 #review-document, .amount-basis { margin-top: 6px; font-size: 13px; color: var(--muted); }
 .review-total {
@@ -33,17 +41,58 @@ body.reviewing > :not(#review-sheet) { display: none; }
 .review-line dd { text-align: left; white-space: pre-wrap; }
 .review-empty { margin-top: 20px; padding: 12px; background: #f1f5f2; }
 
-@page { size: A4; margin: 15mm; }
+/* Keep every row searchable, including in the offline report. Give the
+   browser an initial height estimate just for long on-screen groups. */
+@media screen {
+  .review-actions {
+    position:sticky;top:0;z-index:3;background:#f1f4f9;
+    padding:10px 0;border-bottom:1px solid #d4deef;
+  }
+  .review-actions input {accent-color:#235bda}
+  #reading-revision {color:#2f4a77;font-size:13px}
+  #pack-panel {background:#f6f9ff;border-color:#d7e3f4;border-radius:10px}
+  #pack-panel summary {color:#2355aa}
+  .review-paper {border-radius:12px;box-shadow:0 2px 8px #12244009}
+  .review-paper header {border-top-color:#255fd5}
+  .review-group {color:#172c4b}
+  .review-total {color:#183f88;border-color:#c5d6ed}
+  .review-group h2 {color:#2a4c80;border-bottom-color:#d9e4f3}
+  .review-line {scroll-margin-top:110px}
+  #review-sheet {scroll-padding-top:90px}
+  .review-line-title small,#review-refs {color:#576681}
+  #review-sheet button {font-size:14px}
+  .review-group:has(> .review-line:nth-of-type(40)) > .review-line {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 260px;
+  }
+}
+@media screen and (max-width:540px) {
+  .review-actions {gap:6px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .review-actions label {text-align:center}
+  .review-actions:not(:has(#history-csv[hidden])) #reading-revision {grid-column:1/-1}
+  .review-actions:has(#history-csv[hidden]) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .review-actions button {min-height:37px;padding:6px 8px}
+  .review-actions label,#review-sheet .review-actions button {font-size:12px}
+  .review-line dl {grid-template-columns:minmax(50px,27%) minmax(0,1fr);gap:5px 10px}
+  .reviewing #review-sheet {padding-top:0}
+}
+
+@page {
+  size: A4; margin: 15mm;
+  @bottom-left { content: var(--ss02-footer, "SS02   /   车辆维修核价    ·    人工复核"); color: #65564b; font-size: 9pt; }
+  @bottom-right { content: counter(page) " / " counter(pages); color: #65564b; font-size: 9pt; }
+}
 @media print {
   :root, body { background: white; color: black; }
   .reviewing #review-sheet { max-width: none; padding: 0; }
-  .review-actions { display: none; }
-  .review-paper { padding: 0; border: 0; font-size: 10pt; }
+  .review-actions, #pack-panel, yl-handoff { display: none; }
+  .review-paper { padding: 0; border: 0; font-size: 10pt; line-height: 1.42; }
   .review-paper header { padding-top: 6pt; }
   .review-paper h1 { font-size: 20pt; }
   .review-group, .review-total { margin-top: 9pt; }
   .review-group h2 { break-after: avoid; }
-  .review-line { break-inside: avoid; padding: 7pt 0; }
+  .review-line { break-inside: avoid; padding: 5pt 0; }
+  .review-line dl { margin-top: 5pt; gap: 1px 10px; }
   .review-line p, .review-line dl, .amount-basis { font-size: 9pt; }
   .review-line .flag { color: black; background: transparent; border: 1px solid #888; }
 }

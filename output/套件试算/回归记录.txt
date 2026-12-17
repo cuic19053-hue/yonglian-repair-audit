@@ -1,0 +1,183 @@
+npm test
+✔ one synthetic social-service vehicle group demonstrates four outcomes and 80 yuan of confirmed excess (6.5477ms)
+✔ UTF-8 CSV cells and typed XLSX cells yield the same items with physical row sources (1.0966ms)
+✔ missing, swapped and conflicting headers cannot silently select a price or quantity (1.5682ms)
+✔ invalid numeric cells remain local to the physical row and cannot become valid after parsing (0.5969ms)
+✔ only explicit names and aliases match, with complete spec and unit evidence (1.5141ms)
+✔ duplicate or potentially conflicting contract lines retain every viable source for review (0.7977ms)
+✔ duplicate quotes are reviewed on every occurrence, including canonical/alias pairs with different prices (0.6642ms)
+✔ unit deltas are signed and line excess rounds half up once in integer cents (0.693ms)
+✔ incomplete identities, negative or imprecise decimals and unsafe monetary results go to review (1.4834ms)
+✔ audit is repeatable on frozen rows and returns original evidence objects (0.6123ms)
+✔ A rejects non-comparable amounts and keeps the single effective version (4.8516ms)
+✔ B checks both ends inclusive, expired alias, rounding, blank tax, invalid and future dates (2.3568ms)
+✔ no date guessing, no cheapest/last or tax-based tie break on overlapping rows (2.2965ms)
+✔ legacy supplements cannot override an explicit unknown or a source amount conflict (1.5234ms)
+✔ same physical source cannot be counted twice even when part text changes (0.3008ms)
+✔ worksheet origin, shared formula references and unreliable contract dates cannot select a stale cache (3.5727ms)
+✔ an explicit currency or contract reference constrains the only active candidate, never breaks a tie (3.1017ms)
+✔ an expired hidden row stays traceable without stopping a visible match; hiding never breaks a tie (2.4291ms)
+✔ Rapid retargeting cancels only the previous desk effect without forcing a style read (1.3185ms)
+✔ Screen paging keeps physical numbers, cells and separate sheet/file identities (2.0066ms)
+✔ Comparing visible fields never invents a match, including a different unit or missing tax (2.5991ms)
+✔ SS02 两套按一次基准复算，保留原行、原核价和独立复报口径 (10.6861ms)
+✔ SS02 引用冲突全组暂停，包括全角、空格、零宽字符，缺行单列 (4.5704ms)
+✔ SS02 缺规格、占位规格、换算依据、非正整数和错误件数均不得判整套 (14.1566ms)
+✔ SS02 原单证据检查、有效版本、税口径和独立单价匹配不可绕过 (10.0775ms)
+✔ SS02 复报缺出处、缺行或多于两位小数，保留可核首报，不沿用旧价 (5.9005ms)
+✔ SS02 留出变体，4 套三种件，首报高 0.80，复报低 1.20 (1.571ms)
+✔ SS02 持平与反例，恰好一套一件时两种计算一致 (1.607ms)
+✔ the latest supplier response replaces one amount, not the original or previous evidence (5.407ms)
+✔ legacy quote with no current match stays visible but cannot affect totals (0.7049ms)
+✔ a sum past the exact cent limit is reported for recalculation in both ledgers (3.2576ms)
+✔ same file and current evidence only, never a reused row offset or a different vehicle (1.5776ms)
+✔ repair OCR on the local HTTP server (246.9905ms)
+✔ one local archive preserves all three originals and maps both responses without duplicating their file (10.5356ms)
+✔ missing files, wrong contents of the same size and stale metadata cannot be packaged (4.5014ms)
+✔ same filename, source row and price in a second reply point to the new attachment, never to a manual quote (0.9591ms)
+✔ outbound columns omit internal fields, reordered responses attach to their physical records and replay is blocked (7.975ms)
+✔ duplicates, altered unit/specification, mixed tax, pending price and invalid decimals are held back (1.5485ms)
+✔ stale quotes and verified records are rejected before any mutation, the same line cannot be applied twice (0.8731ms)
+✔ anonymous credentials and workspace names isolate snapshots, history and files (450.5376ms)
+✔ a binary file spanning three storage parts round-trips with its original metadata (218.6191ms)
+✔ history lists newest first and retains the state of each snapshot (256.1028ms)
+✔ concurrent edits from the same revision commit one winner and return one conflict (212.1759ms)
+✔ replaying an operation returns its original revision even after a newer edit (220.2372ms)
+✔ a fresh server process recovers snapshots, history, files and operation receipts (412.8294ms)
+✔ a failed multichunk snapshot leaves the previous revision intact and can be retried (306.0425ms)
+✔ history searches all revisions and pages by a stable exclusive cursor (1487.1963ms)
+✔ small view records recover full immutable evidence across restarts with strict isolation and no revision chains (439.2955ms)
+ℹ tests 50
+ℹ suites 0
+ℹ pass 50
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4208.3017
+
+npm run test:browser 首轮
+✔ Automotive sample exposes the original proof, contract match, and pending amounts (1778.8728ms)
+✔ Static browser OCR reads two rows; corrected and confirmed import exports an 80 yuan difference (3239.2108ms)
+✔ Invalid photos and contracts block application and allow replacement (818.4654ms)
+✔ Follow-up records survive navigation and export alongside the original audit (994.0566ms)
+✔ Duplicate rows have distinct records and a new import starts a fresh document (1416.2193ms)
+✔ Phone users can inspect the highlighted original and return to the selected line (579.4682ms)
+✔ Photo sources and evidence boxes follow the actual OCR, corrected and manual rows (3753.6181ms)
+✔ History restores the selected repair, filter and follow-up as the current document (781.3111ms)
+✔ An unavailable workspace permits an in-page audit without overwriting the last record (735.2697ms)
+✔ Failed original uploads, missing downloads and snapshot failures can be retried (1270.6489ms)
+✔ A late original upload cannot attach an old file after switching documents (740.4303ms)
+✖ A refresh during local OCR can resume from the saved photo without uploading it again (15779.3342ms)
+✔ SS02 procurement search intersects status and physical source rows; report covers the full order (1585.541ms)
+✔ SS02 procurement sheet handles zero exceptions and pending-only orders (925.6238ms)
+✔ SS02 procurement print layout paginates a long statement through its final source row (1089.5068ms)
+✔ supplier requote preserves original variance, reopens from the workspace, prints, exports and clears (1059.3683ms)
+✔ ledger totals open the matching uploaded lines and preserve the supplier requote (1259.0053ms)
+✔ vehicle history pairs dates and originals, isolates vehicles and preserves the current quote (1761.1754ms)
+✔ SS02 independent reviewer recomputes the CSV, follows contract versions and reopens a verified quote (2094.3305ms)
+✔ missing basis stays pending, survives draft correction and never carries into a different upload (1229.2569ms)
+✔ Windows loopback uses the bundled OCR after Vision 503 and retains the numeric evidence through correction (2875.7687ms)
+ℹ Loopback PNG selection to first editable browser OCR row, including native attempt and local assets: 1405.4 ms
+✔ failed OCR assets still allow independent manual transcription with no invented word score (1155.1111ms)
+✔ re-applying the restored draft keeps quote evidence, a same-name replacement cannot inherit it (1807.941ms)
+✖ SS02 local response files can be previewed and retried without overwriting pending lines or internal notes (166.2275ms)
+✔ SS02 print and original links follow a change to just one of the overlapping contract dates (1354.899ms)
+✔ XLSX keeps actual price cells, both date systems, formulas and exact numeric tokens apart (1645.1758ms)
+✔ an internal reviewer can distinguish currencies and contract versions without re-labelling foreign prices (957.0533ms)
+✔ SS02 internal evidence ZIP blocks incomplete downloads, retries and reopens all rows offline (1756.8582ms)
+✔ SS02 in-app exercise uses the true import pipeline and only the edited contract condition changes (2645.5555ms)
+✔ SS02 restoring an old version cannot reactivate an already used reply code or mix confirmed and pending amounts (2494.6908ms)
+✔ SS02 checks non-first and hidden contract sheets, holds incomplete catalogues and records the reviewed scope (2124.2333ms)
+✔ SS02 same-name files remain separate through matching, reply, reopening, packaging and replacement (2641.6176ms)
+✔ SS02 keeps hidden rows and price columns pending across reload, then admits a verified visible copy (2609.2394ms)
+✔ SS02 pairs internal materials by review reference without adding vehicle or prices to a supplier request (2926.9417ms)
+✔ SS02 read-only history can retry, reopen old evidence and close without writing or invalidating the current request (2757.3582ms)
+✔ SS02 print preview gets the saved review number if original uploads finish while it is open (737.7047ms)
+✔ SS02 long review keeps searchable offscreen rows, jump targets, offline content and printable evidence (1496.7068ms)
+✔ SS02 retries the original photo after a worker failure without replacing a typed line, basis or vehicle (2858.4314ms)
+✖ SS02 desk links independently paged original lines under keyboard, rapid selection and reload (15540.7167ms)
+✔ SS02 desk preserves six-digit prices and distinguishes equivalent tax labels on compact windows (1254.2886ms)
+✔ SS02 desk repeated taps stay on the same control while switching physical rows (777.2917ms)
+✔ SS02 desk pending fields, unmatched and multiple candidates stay separate on narrow touch layout (1210.9642ms)
+✔ SS02 desk isolates unregistered input and handles invalid, registered, withdrawn and locked prices (1230.2827ms)
+✔ SS02 desk restores each historical reading position with reduced motion and different row order (2352.6254ms)
+✔ SS02 desk reload during an unacknowledged save restores the final row and exactly one registered quote (1257.1607ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 42
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 101752.6867
+
+node --test 仅重测首轮异常三项
+✔ A refresh during local OCR can resume from the saved photo without uploading it again (4233.8141ms)
+✔ SS02 local response files can be previewed and retried without overwriting pending lines or internal notes (1848.2886ms)
+✔ SS02 desk links independently paged original lines under keyboard, rapid selection and reload (3121.8565ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 10052.4866
+
+npm run test:browser 第二轮
+✔ Automotive sample exposes the original proof, contract match, and pending amounts (1507.3652ms)
+✔ Static browser OCR reads two rows; corrected and confirmed import exports an 80 yuan difference (2953.1921ms)
+✔ Invalid photos and contracts block application and allow replacement (584.4259ms)
+✔ Follow-up records survive navigation and export alongside the original audit (886.4005ms)
+✔ Duplicate rows have distinct records and a new import starts a fresh document (1233.1853ms)
+✔ Phone users can inspect the highlighted original and return to the selected line (507.477ms)
+✔ Photo sources and evidence boxes follow the actual OCR, corrected and manual rows (3676.0324ms)
+✔ History restores the selected repair, filter and follow-up as the current document (919.2316ms)
+✔ An unavailable workspace permits an in-page audit without overwriting the last record (830.9133ms)
+✔ Failed original uploads, missing downloads and snapshot failures can be retried (1332.0557ms)
+✔ A late original upload cannot attach an old file after switching documents (745.6441ms)
+✔ A refresh during local OCR can resume from the saved photo without uploading it again (2257.967ms)
+✔ SS02 procurement search intersects status and physical source rows; report covers the full order (1568.9229ms)
+✔ SS02 procurement sheet handles zero exceptions and pending-only orders (789.2459ms)
+✔ SS02 procurement print layout paginates a long statement through its final source row (874.5468ms)
+✔ supplier requote preserves original variance, reopens from the workspace, prints, exports and clears (823.4443ms)
+✔ ledger totals open the matching uploaded lines and preserve the supplier requote (935.1015ms)
+✔ vehicle history pairs dates and originals, isolates vehicles and preserves the current quote (1384.9867ms)
+✔ SS02 independent reviewer recomputes the CSV, follows contract versions and reopens a verified quote (1234.3158ms)
+✔ missing basis stays pending, survives draft correction and never carries into a different upload (898.8557ms)
+✔ Windows loopback uses the bundled OCR after Vision 503 and retains the numeric evidence through correction (2225.4154ms)
+ℹ Loopback PNG selection to first editable browser OCR row, including native attempt and local assets: 1338.3 ms
+✔ failed OCR assets still allow independent manual transcription with no invented word score (792.1825ms)
+✔ re-applying the restored draft keeps quote evidence, a same-name replacement cannot inherit it (1291.7892ms)
+✔ SS02 local response files can be previewed and retried without overwriting pending lines or internal notes (1463.3313ms)
+✔ SS02 print and original links follow a change to just one of the overlapping contract dates (947.6318ms)
+✔ XLSX keeps actual price cells, both date systems, formulas and exact numeric tokens apart (1444.577ms)
+✔ an internal reviewer can distinguish currencies and contract versions without re-labelling foreign prices (869.3276ms)
+✔ SS02 internal evidence ZIP blocks incomplete downloads, retries and reopens all rows offline (1713.9828ms)
+✔ SS02 in-app exercise uses the true import pipeline and only the edited contract condition changes (1791.8358ms)
+✔ SS02 restoring an old version cannot reactivate an already used reply code or mix confirmed and pending amounts (2369.5975ms)
+✔ SS02 checks non-first and hidden contract sheets, holds incomplete catalogues and records the reviewed scope (1620.9413ms)
+✔ SS02 same-name files remain separate through matching, reply, reopening, packaging and replacement (2646.8618ms)
+✔ SS02 keeps hidden rows and price columns pending across reload, then admits a verified visible copy (3647.2595ms)
+✔ SS02 pairs internal materials by review reference without adding vehicle or prices to a supplier request (3085.0185ms)
+✔ SS02 read-only history can retry, reopen old evidence and close without writing or invalidating the current request (3147.4645ms)
+✔ SS02 print preview gets the saved review number if original uploads finish while it is open (841.0703ms)
+✔ SS02 long review keeps searchable offscreen rows, jump targets, offline content and printable evidence (1817.0992ms)
+✔ SS02 retries the original photo after a worker failure without replacing a typed line, basis or vehicle (2888.8123ms)
+✔ SS02 desk links independently paged original lines under keyboard, rapid selection and reload (3168.9269ms)
+✔ SS02 desk preserves six-digit prices and distinguishes equivalent tax labels on compact windows (1016.2496ms)
+✔ SS02 desk repeated taps stay on the same control while switching physical rows (781.5764ms)
+✔ SS02 desk pending fields, unmatched and multiple candidates stay separate on narrow touch layout (1053.6395ms)
+✔ SS02 desk isolates unregistered input and handles invalid, registered, withdrawn and locked prices (1238.9302ms)
+✔ SS02 desk restores each historical reading position with reduced motion and different row order (2297.1994ms)
+✔ SS02 desk reload during an unacknowledged save restores the final row and exactly one registered quote (1473.5898ms)
+ℹ tests 45
+ℹ suites 0
+ℹ pass 45
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71758.9872
+

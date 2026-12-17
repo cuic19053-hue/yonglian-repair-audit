@@ -1,5 +1,5 @@
 const langs = "chi_sim+eng";
-const unavailable = "浏览器 OCR 资源加载失败。请确认联网，并检查页面旁的 vision-ocr 目录是否完整。";
+const unavailable = "浏览器 OCR 组件加载失败，请检查项目的 vision-ocr 目录或重试。";
 const clamp = (value) => Math.min(1, Math.max(0, value));
 
 async function checkImage(blob) {
@@ -55,7 +55,7 @@ function normalizedWords(tsv) {
 export async function recognizeRepairImage(blob, { onProgress, signal } = {}) {
   if (!["http:", "https:"].includes(location.protocol))
     throw new Error("浏览器 OCR 需要通过 HTTP 或 HTTPS 打开页面。双击文件时请手工录入。");
-  if (navigator.onLine === false) throw new Error("当前离线。请联网加载本站 OCR 资源，或手工录入。");
+  // Offline network status does not prevent loading the bundled assets over loopback.
   if (typeof Worker !== "function" || typeof WebAssembly !== "object")
     throw new Error("当前浏览器不支持 OCR 所需的 Web Worker 和 WebAssembly。");
   signal?.throwIfAborted();

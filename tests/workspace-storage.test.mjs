@@ -230,3 +230,31 @@ test("history searches all revisions and pages by a stable exclusive cursor", as
   await json(request("history?limit=-1"), 400);
   await json(request("history?before=x"), 400);
 });
+
+test("small view records recover full immutable evidence across restarts with strict isolation and no revision chains",async t=>{
+  const {request,restart}=await workspace(t);
+  const view=(base,selected)=>({base,label:"选择明细",operation:randomUUID(),view:{selected,filter:"over",query:"V-02"}});
+  const initial=edit(0,"原件与复报",{contractRows:[{source:"合同 第2行"}],followUps:[{revisedPrice:490}],selected:0,query:""});
+  await json(post(request,view(0,1)),400);
+  await json(post(request,initial));
+  const first=view(1,1);
+  await json(post(request,{...first,view:{...first.view,contractRows:[]}}),400);
+  await json(post(request,{...first,state:initial.state}),400);
+  await json(post(request,first));
+  await json(post(request,view(1,2)),409);
+  const second=view(2,2);
+  await json(post(request,second));
+  await json(post(request,first));
+  await restart();
+  const response=await request("snapshot");
+  assert.equal(response.headers.get("x-workspace-view"),"1");
+  assert.deepEqual(await json(response),{revision:3,state:{...initial.state,...second.view}});
+  assert.deepEqual(await json(request("history/2")),{revision:2,state:{...initial.state,...first.view}});
+  assert.deepEqual(await json(request("history/1")),{revision:1,state:initial.state});
+  const next=edit(3,"换单",{contractRows:[{source:"第二份合同"}],followUps:[]});
+  await json(post(request,next));
+  await json(post(request,view(4,0)));
+  assert.deepEqual((await json(request("snapshot"))).state.contractRows,next.state.contractRows);
+  assert.deepEqual((await json(request("history/3"))).state.followUps,initial.state.followUps);
+  await json(request("history/3",{token:bob}),404);
+});
