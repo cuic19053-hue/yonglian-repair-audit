@@ -2,6 +2,18 @@
 
 [永联黑客松 · 19 项目录](https://github.com/cuic19053-hue/yonglian-ai-hackathon#projects) · [启动与演示](启动说明.md)
 
+## 演示视频
+
+**[▶ 观看演示 · 01:16](https://raw.githubusercontent.com/cuic19053-hue/yonglian-repair-audit/main/media/demo.mp4)**　质保件还要再算超价吗？
+
+[![点击观看 18 一单查价 · 维修核价 的演示视频](media/cover.jpg)](https://raw.githubusercontent.com/cuic19053-hue/yonglian-repair-audit/main/media/demo.mp4)
+
+00:00 核对规格　·　00:25 划出质保　·　00:49 只核余件
+
+1080p · 中文合成旁白与字幕 · 合成业务样例　[视频文件](https://github.com/cuic19053-hue/yonglian-repair-audit/blob/main/media/demo.mp4) · [SRT 字幕](media/demo.zh-CN.srt)
+
+## 动手试算
+
 **18 · 质保件与超价不能重复扣**　打开项目后按 Alt + T。将已核实的质保件从 1 改为 2，观察数量待核金额会不会重复出现。
 
 合成样例核对　初始 520 元质保、520 元数量待核、40 元超价。增加质保后，数量待核归零。试算可导出并在本机复算，不改写业务单据。
